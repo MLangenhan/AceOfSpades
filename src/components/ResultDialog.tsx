@@ -8,7 +8,7 @@ import { arrangeHand } from '../lib/handSort';
 import { PlayingCard } from './PlayingCard';
 import { TrickList } from './TrickList';
 import type { SchmeissenReason } from '@engine';
-import { Medal } from 'lucide-react';
+import { Maximize2, Medal, X } from 'lucide-react';
 import { BADGES, badgesOfGame } from '../lib/achievements';
 import { Confetti } from './Moments';
 import { SpaceHint } from './SpaceHint';
@@ -348,24 +348,25 @@ function AllHands({
   mark?: { pos: number; cards: Card[]; note: string } | null;
 }) {
   const [open, setOpen] = useState(true);
+  const [big, setBig] = useState(false);
+  useEffect(() => {
+    if (!big) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' || e.code === 'Space') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setBig(false);
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [big]);
   const hands = view.dealtHands;
   if (!hands) return null;
   const r = view.result;
   const mode = trumpMode(view);
-  return (
-    <div className="mt-5 lg:mt-0">
-      <button className="btn-ghost tag px-2 py-1 text-[10px]" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-        {open ? 'Blätter ausblenden' : 'Alle Blätter ansehen'}
-      </button>
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            className="overflow-hidden"
-          >
-            <div className="mt-2 flex flex-col gap-2.5">
+  const list = (w: number) => (
+    <div className={`flex flex-col ${w > 60 ? 'gap-4' : 'gap-2.5'}`}>
               {hands.map((cards, p) => {
                 const base = arrangeHand(cards, { mode, schweinchen: hasSchweinchen(view, cards) }, 'trumpFirst', null);
                 // Markierte Karten (Grund fürs Neugeben) gesammelt ans Ende, damit nichts verdeckt wird
@@ -374,7 +375,7 @@ function AllHands({
                 const party: Party | null = r ? (r.reTeam.includes(p) ? 're' : 'kontra') : null;
                 return (
                   <div key={p}>
-                    <div className="mb-1 flex items-center gap-2 text-xs text-white/70">
+                    <div className={`mb-1 flex items-center gap-2 text-white/70 ${w > 60 ? 'text-sm' : 'text-xs'}`}>
                       <span className={`truncate ${p === myPos ? 'font-semibold text-white' : ''}`}>{name(p)}</span>
                       {party && <PartyBadge party={party} small />}
                       {mark?.pos === p && (
@@ -388,8 +389,8 @@ function AllHands({
                         <PlayingCard
                           key={c}
                           card={c}
-                          width={46}
-                          style={{ marginLeft: i ? -15 : 0 }}
+                          width={w}
+                          style={{ marginLeft: i ? -Math.round(w * 0.33) : 0 }}
                           className={
                             mark?.pos === p
                               ? mark.cards.includes(c)
@@ -404,6 +405,54 @@ function AllHands({
                 );
               })}
             </div>
+  );
+  // Große Ansicht: Karten so breit, wie der Bildschirm hergibt
+  const bigW = typeof window === 'undefined' ? 80 : Math.max(56, Math.min(110, Math.floor((window.innerWidth - 96) / (1 + 9 * 0.67)), Math.floor((window.innerHeight - 160) / 4 / 1.55)));
+  return (
+    <div className="mt-5 lg:mt-0">
+      <span className="flex items-center gap-1">
+        <button className="btn-ghost tag px-2 py-1 text-[10px]" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+          {open ? 'Blätter ausblenden' : 'Alle Blätter ansehen'}
+        </button>
+        <button className="btn-ghost tag flex items-center gap-1 px-2 py-1 text-[10px]" onClick={() => setBig(true)}>
+          <Maximize2 className="size-3" /> Größer
+        </button>
+      </span>
+      <AnimatePresence>
+        {big && (
+          <motion.div
+            className="fixed inset-0 z-[60] grid place-items-center overflow-y-auto bg-black/80 p-6"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setBig(false)}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Alle Blätter groß"
+          >
+            <motion.div
+              className="panel relative p-6"
+              initial={{ scale: 0.95 }}
+              animate={{ scale: 1 }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button className="btn-ghost absolute top-2 right-2 p-1.5" onClick={() => setBig(false)} aria-label="Schließen">
+                <X className="size-5" />
+              </button>
+              {list(bigW)}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            className="overflow-hidden"
+          >
+            <div className="mt-2">{list(46)}</div>
           </motion.div>
         )}
       </AnimatePresence>
