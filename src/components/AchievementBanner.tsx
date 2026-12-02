@@ -1,4 +1,5 @@
-import { ACHIEVEMENT_BY_KEY, RARITIES } from '@engine';
+import { RARITIES } from '@engine';
+import { achievementDef, useSpecials } from '../lib/specials';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect } from 'react';
 import type { AchievementEvent } from '../lib/achievementFeed';
@@ -20,7 +21,8 @@ const TONE = {
  * Legendär und Mythisch: Tisch dunkler, Medaille groß in der Mitte, Konfetti.
  */
 export function AchievementBanner({ event, name, onDone }: { event: AchievementEvent | null; name: (uid: string) => string; onDone: (id: number) => void }) {
-  const a = event ? ACHIEVEMENT_BY_KEY.get(event.key) : null;
+  useSpecials();
+  const a = event ? achievementDef(event.key) : null;
   const big = !!a && (a.rarity === 'legendary' || a.rarity === 'mythic');
 
   useEffect(() => {
@@ -65,7 +67,7 @@ export function AchievementBanner({ event, name, onDone }: { event: AchievementE
             <div className="min-w-0">
               <p className="tag text-[10px] text-white/70">
                 {a.special
-                  ? `${name(event.userId)} · Sonderabzeichen · Trostpreis · 0 Punkte`
+                  ? `${name(event.userId)} · Sonderabzeichen · 0 Punkte`
                   : `${name(event.userId)} · Erfolg freigeschaltet · ${RARITIES[a.rarity].label} · +${RARITIES[a.rarity].points}`}
               </p>
               <p className="display truncate text-3xl text-white">{a.name}</p>

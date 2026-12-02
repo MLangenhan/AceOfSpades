@@ -1,4 +1,5 @@
-import { ACHIEVEMENT_BY_KEY, type Rarity } from '@engine';
+import { type Rarity } from '@engine';
+import { achievementDef, SPECIAL_ICONS, useSpecials } from '../lib/specials';
 import {
   Anchor,
   Award,
@@ -116,10 +117,13 @@ export function iconFor(key: string): LucideIcon {
 
 /** Medaille eines Erfolgs. Je seltener, desto aufwendiger: Glanz, Schimmer, Lichtkranz, Funken. */
 export function AchievementBadge({ achievementKey, size = 56, locked = false }: { achievementKey: string; size?: number; locked?: boolean }) {
-  const a = ACHIEVEMENT_BY_KEY.get(achievementKey);
+  const specialsMap = useSpecials();
+  const sp = specialsMap.get(achievementKey);
+  const a = achievementDef(achievementKey);
   const id = useId().replace(/:/g, '');
   if (!a) return null;
-  const [Icon, hue] = LOOK[a.key] ?? [Medal, 45];
+  // Sonderabzeichen: Icon und Farbe aus der Datenbank
+  const [Icon, hue]: [LucideIcon, number] = sp ? [SPECIAL_ICONS[sp.icon] ?? Medal, sp.hue] : (LOOK[a.key] ?? [Medal, 45]);
   const rarity = a.rarity;
   const [rimA, rimB] = RIM[rarity];
   const fillA = `hsl(${hue} 70% ${rarity === 'mythic' ? 30 : 48}%)`;

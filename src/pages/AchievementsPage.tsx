@@ -15,6 +15,8 @@ import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { AchievementBadge } from '../components/AchievementBadge';
 import { Nametag } from '../components/Nametag';
 import { TitleShop } from '../components/TitleShop';
+import { AwardSpecial } from '../components/AwardSpecial';
+import { achievementDef, useSpecials } from '../lib/specials';
 import { useToast } from '../components/Toast';
 import { TopBar } from '../components/TopBar';
 import { VideoTile } from '../components/VideoTile';
@@ -57,7 +59,7 @@ const RARITY_BG: Record<Rarity, string> = {
   mythic: 'from-purple-700/25 via-black/10',
 };
 
-type Tab = 'erfolge' | 'vitrine' | 'shop';
+type Tab = 'erfolge' | 'vitrine' | 'shop' | 'verleihen';
 
 /** Trophäenschrank: Vorschau des Namensschilds, Erfolge, Vitrine und Titel-Shop */
 export function AchievementsContent() {
@@ -67,6 +69,9 @@ export function AchievementsContent() {
   const [tab, setTab] = useState<Tab>('erfolge');
   const [all, setAll] = useState<Earned[] | null>(null);
   const [names, setNames] = useState(new Map<string, string>());
+  // Admins dürfen Sonderabzeichen verleihen
+  const [isAdmin, setIsAdmin] = useState(false);
+  const specials = useSpecials();
   const [players, setPlayers] = useState(0);
   const [progress, setProgress] = useState<Record<string, number>>({});
   const [owned, setOwned] = useState<string[]>([]);
@@ -75,6 +80,16 @@ export function AchievementsContent() {
   const [filter, setFilter] = useState<'alle' | 'frei' | 'fehlt'>('alle');
   const [detail, setDetail] = useState<AchievementDef | null>(null);
   const [prefs, setPref] = usePrefs();
+
+  useEffect(() => {
+    if (!me) return;
+    void supabase
+      .from('admins')
+      .select('user_id')
+      .eq('user_id', me)
+      .maybeSingle()
+      .then(({ data }) => setIsAdmin(!!data));
+  }, [me]);
 
   useEffect(() => {
     if (!me) return;
@@ -219,7 +234,7 @@ export function AchievementsContent() {
 
       {/* Reiter */}
       <nav className="mt-8 flex gap-1 border-b border-white/[0.08]" role="tablist">
-        {(['erfolge', 'vitrine', 'shop'] as Tab[]).map((t) => (
+        {(['erfolge', 'vitrine', 'shop', ...(isAdmin ? (['verleihen'] as const) : [])] as Tab[]).map((t) => (
           <button
             key={t}
             role="tab"
@@ -227,13 +242,44 @@ export function AchievementsContent() {
             onClick={() => setTab(t)}
             className={`tag -mb-px border-b-2 px-4 py-2.5 text-[11px] transition-colors ${tab === t ? 'border-gold-400 text-white' : 'border-transparent text-white/50 hover:text-white'}`}
           >
-            {t === 'erfolge' ? `Erfolge ${ACHIEVEMENTS.filter((a) => mineEarned.has(a.key)).length}/${ACHIEVEMENTS.length}` : t === 'vitrine' ? 'Vitrine' : 'Titel-Shop'}
+            {t === 'erfolge'
+              ? `Erfolge ${ACHIEVEMENTS.filter((a) => mineEarned.has(a.key)).length}/${ACHIEVEMENTS.length}`
+              : t === 'vitrine'
+                ? 'Vitrine'
+                : t === 'shop'
+                  ? 'Titel-Shop'
+                  : 'Verleihen'}
           </button>
         ))}
       </nav>
 
       {tab === 'erfolge' && (
         <div className="pt-6">
+          {/* Eigene Sparte: von Hand verliehene Sonderabzeichen */}
+          {[...mineEarned.keys()].some((k) => specials.has(k)) && (
+            <section className="mb-8">
+              <h2 className="tag mb-3 text-[11px] text-fuchsia-200/80">Sonderabzeichen</h2>
+              <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {[...mineEarned.keys()]
+                  .filter((k) => specials.has(k))
+                  .map((k) => {
+                    const sp = specials.get(k)!;
+                    return (
+                      <li key={k} className="flex items-center gap-3 rounded-xl bg-gradient-to-br from-fuchsia-400/10 to-transparent p-3 ring-1 ring-fuchsia-300/25">
+                        <AchievementBadge achievementKey={k} size={56} />
+                        <span className="min-w-0">
+                          <span className="block truncate font-semibold">{sp.name}</span>
+                          <span className="block text-xs text-white/60">{sp.description}</span>
+                          <span className="tag mt-1 block text-[9px] text-white/40">
+                            {new Date(mineEarned.get(k)!.earned_at).toLocaleDateString('de-DE')} · 0 Punkte
+                          </span>
+                        </span>
+                      </li>
+                    );
+                  })}
+              </ul>
+            </section>
+          )}
           {close.length > 0 && (
             <section className="mb-8">
               <h2 className="tag mb-3 text-[11px] text-white/60">Fast geschafft</h2>
@@ -325,7 +371,7 @@ export function AchievementsContent() {
                       <button
                         onClick={() => void save({ badges: on ? look.badges.filter((b) => b !== k) : look.badges.length < 3 ? [...look.badges, k] : look.badges })}
                         aria-pressed={on}
-                        title={ACHIEVEMENT_BY_KEY.get(k)?.name}
+                        title={achievementDef(k)?.name}
                         className={`relative rounded-xl p-1.5 transition ${on ? 'bg-gold-400/20 ring-2 ring-gold-400' : 'bg-white/[0.04] hover:bg-white/10'}`}
                       >
                         <AchievementBadge achievementKey={k} size={48} />
@@ -447,6 +493,10 @@ export function AchievementsContent() {
         </div>
       )}
 
+      {tab === 'verleihen' && isAdmin && (
+        <AwardSpecial people={[...names.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name))} />
+      )}
+
       {tab === 'shop' && (
         <>
           <div className="flex justify-end pt-4">
@@ -457,7 +507,7 @@ export function AchievementsContent() {
             free={free}
             name={name}
             look={look}
-            earned={[...mineEarned.keys()]}
+            earned={[...mineEarned.keys()].filter((k) => !specials.has(k))}
             onBuy={buy}
             onRefund={refund}
             onWear={(key) => void save({ title: key, ...(key ? { showTitle: true } : {}) })}
