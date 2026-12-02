@@ -47,7 +47,13 @@ export function BadgeRow({ keys, size = 18 }: { keys?: string[]; size?: number }
             title={b.label}
             aria-label={b.label}
           >
-            <Icon style={{ width: size * 0.62, height: size * 0.62 }} strokeWidth={2.2} />
+            {Icon ? (
+              <Icon style={{ width: size * 0.62, height: size * 0.62 }} strokeWidth={2.2} />
+            ) : (
+              <span className="font-bold leading-none" style={{ fontSize: size * 0.42 }}>
+                {b.text}
+              </span>
+            )}
           </span>
         );
       })}

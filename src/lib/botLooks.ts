@@ -9,7 +9,8 @@ export const BOT_TITLES: Record<string, string> = {
   'bot:404': '404: Dulle not found',
 };
 
-export const BOT_BADGES: Record<string, { icon: LucideIcon; label: string; color: string }> = {
+export const BOT_BADGES: Record<string, { icon?: LucideIcon; text?: string; label: string; color: string }> = {
+  'bot:hs': { text: 'HS', label: 'HS', color: '#fca5a5' },
   'bot:kartoffel': { icon: Cpu, label: 'Läuft auf einer Kartoffel-CPU', color: '#a3a3a3' },
   'bot:oel': { icon: Wrench, label: 'Braucht dringend Öl', color: '#d6b35a' },
   'bot:echt': { icon: Bot, label: 'Kein Mensch – versprochen', color: '#7dd3fc' },
@@ -24,7 +25,7 @@ export const BOT_BADGES: Record<string, { icon: LucideIcon; label: string; color
 };
 
 const LOOKS = [
-  { title: 'bot:clanker', badges: ['bot:kartoffel', 'bot:oel', 'bot:echt'] },
+  { title: 'bot:clanker', badges: ['bot:kartoffel', 'bot:oel', 'bot:hs'] },
   { title: 'bot:rechnet', badges: ['bot:laedt', 'bot:zaehlt', 'bot:strom'] },
   { title: 'bot:blech', badges: ['bot:akku', 'bot:blick', 'bot:echt'] },
   { title: 'bot:404', badges: ['bot:feature', 'bot:neustart', 'bot:funk'] },
