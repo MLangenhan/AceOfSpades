@@ -28,7 +28,7 @@ export function AchievementBanner({ event, name, onDone }: { event: AchievementE
     sound.achievement(a.rarity);
     // Neue Freischaltungen (Kartenrücken, Reaktionen …) sofort verfügbar machen
     refreshMyAchievements();
-    if (big) sound.say(`${RARITIES[a.rarity].label}! ${a.name}!`);
+    if (big) sound.say(a.special ? `Oooh. ${a.name}` : `${RARITIES[a.rarity].label}! ${a.name}!`);
     const t = setTimeout(() => onDone(event.id), big ? 6000 : 4000);
     return () => clearTimeout(t);
   }, [event?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -64,7 +64,9 @@ export function AchievementBanner({ event, name, onDone }: { event: AchievementE
             </motion.div>
             <div className="min-w-0">
               <p className="tag text-[10px] text-white/70">
-                {name(event.userId)} · Erfolg freigeschaltet · {RARITIES[a.rarity].label} · +{RARITIES[a.rarity].points}
+                {a.special
+                  ? `${name(event.userId)} · Sonderabzeichen · Trostpreis · 0 Punkte`
+                  : `${name(event.userId)} · Erfolg freigeschaltet · ${RARITIES[a.rarity].label} · +${RARITIES[a.rarity].points}`}
               </p>
               <p className="display truncate text-3xl text-white">{a.name}</p>
               <p className="truncate text-xs text-white/70">{a.description}</p>

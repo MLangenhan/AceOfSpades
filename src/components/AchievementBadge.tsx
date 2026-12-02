@@ -42,11 +42,14 @@ import {
   TrendingUp,
   Trophy,
   Wand,
+  HeartCrack,
 } from 'lucide-react';
 import { useId } from 'react';
 
 /** Symbol und Farbton (Hue) je Erfolg – jede Medaille sieht anders aus */
 const LOOK: Record<string, [LucideIcon, number]> = {
+  // Sonderabzeichen
+  kopfHoch: [HeartCrack, 330],
   ersterStich: [Layers, 140],
   erstesSpiel: [Play, 160],
   ersterSieg: [Trophy, 45],

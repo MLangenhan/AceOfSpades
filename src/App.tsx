@@ -4,6 +4,7 @@ import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-d
 import { AuthProvider, useAuth } from './lib/auth';
 import { useGamepad } from './lib/gamepad';
 import { usePersonalSync } from './lib/personalSync';
+import { SpecialAchievementPop } from './lib/specialPop';
 import { usePrefs } from './lib/prefs';
 import { configureSound } from './lib/sound';
 import { Cursor } from './components/Cursor';
@@ -61,6 +62,7 @@ export function App() {
       <Cursor />
       <AuthProvider>
         <PersonalSync />
+        <SpecialAchievementPop />
         <ToastProvider>
           {/* HashRouter, damit GitHub Pages bei Direktaufrufen keine 404 liefert */}
           <HashRouter>

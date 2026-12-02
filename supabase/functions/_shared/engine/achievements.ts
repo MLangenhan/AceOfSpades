@@ -24,6 +24,8 @@ export interface AchievementDef {
   secret?: boolean;
   /** Zielwert für die Fortschrittsanzeige (z. B. 10 Füchse) */
   target?: number;
+  /** Sonderabzeichen: von Hand vergeben, zählt nicht zu den Erfolgen und bringt keine Punkte */
+  special?: boolean;
 }
 
 const def = (key: string, rarity: Rarity, name: string, description: string, extra: Partial<AchievementDef> = {}): AchievementDef => ({
@@ -82,14 +84,25 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   def('soloSchwarz', 'mythic', 'Solo schwarz', 'Ein Solo gespielt, ohne einen Stich abzugeben', { secret: true }),
 ];
 
-export const ACHIEVEMENT_BY_KEY = new Map(ACHIEVEMENTS.map((a) => [a.key, a]));
+/** Sonderabzeichen – nicht im normalen Erfolgs-Katalog, 0 Punkte */
+export const SPECIAL_ACHIEVEMENTS: AchievementDef[] = [
+  def(
+    'kopfHoch',
+    'legendary',
+    'Kopf hoch!',
+    'Stille Hochzeit gewonnen – leider gegen Bots. Zählt nicht. Aber hey: Die Bots fanden’s beeindruckend.',
+    { special: true },
+  ),
+];
+
+export const ACHIEVEMENT_BY_KEY = new Map([...ACHIEVEMENTS, ...SPECIAL_ACHIEVEMENTS].map((a) => [a.key, a]));
 
 /** Punkte aller freigeschalteten Erfolge */
 export function achievementPoints(keys: Iterable<string>): number {
   let sum = 0;
   for (const k of keys) {
     const a = ACHIEVEMENT_BY_KEY.get(k);
-    if (a) sum += RARITIES[a.rarity].points;
+    if (a && !a.special) sum += RARITIES[a.rarity].points;
   }
   return sum;
 }
@@ -328,5 +341,5 @@ export function titleOf(key: string | null | undefined): { def: TitleDef; name: 
 
 export function achievementPointsOf(key: string): number {
   const a = ACHIEVEMENT_BY_KEY.get(key);
-  return a ? RARITIES[a.rarity].points : 0;
+  return a && !a.special ? RARITIES[a.rarity].points : 0;
 }

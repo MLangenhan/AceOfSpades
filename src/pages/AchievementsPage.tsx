@@ -119,7 +119,9 @@ export function AchievementsContent() {
   const points = achievementPoints(mineEarned.keys());
   const spent = TITLES.filter((t) => owned.includes(t.key)).reduce((s, t) => s + t.cost, 0);
   const free = points - spent;
-  const rarityDone = (r: Rarity) => [...mineEarned.keys()].some((k) => ACHIEVEMENT_BY_KEY.get(k)?.rarity === r);
+  // Sonderabzeichen schalten keine Rahmen frei
+  const rarityDone = (r: Rarity) =>
+    [...mineEarned.keys()].some((k) => ACHIEVEMENT_BY_KEY.get(k)?.rarity === r && !ACHIEVEMENT_BY_KEY.get(k)?.special);
 
   // Speichern: Vitrine/Titel und Rahmen/Avatar getrennt, jeweils mit Prüfung in der Datenbank
   const save = async (next: Partial<Look>) => {
@@ -225,7 +227,7 @@ export function AchievementsContent() {
             onClick={() => setTab(t)}
             className={`tag -mb-px border-b-2 px-4 py-2.5 text-[11px] transition-colors ${tab === t ? 'border-gold-400 text-white' : 'border-transparent text-white/50 hover:text-white'}`}
           >
-            {t === 'erfolge' ? `Erfolge ${mineEarned.size}/${ACHIEVEMENTS.length}` : t === 'vitrine' ? 'Vitrine' : 'Titel-Shop'}
+            {t === 'erfolge' ? `Erfolge ${ACHIEVEMENTS.filter((a) => mineEarned.has(a.key)).length}/${ACHIEVEMENTS.length}` : t === 'vitrine' ? 'Vitrine' : 'Titel-Shop'}
           </button>
         ))}
       </nav>
