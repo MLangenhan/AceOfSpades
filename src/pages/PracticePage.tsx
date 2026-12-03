@@ -1,5 +1,6 @@
 import {
   applyAction,
+  countTrumps,
   createGame,
   DEFAULT_SETTINGS,
   type GameAction,
@@ -20,11 +21,20 @@ import { PracticeChooser, type PracticeChoice } from '../components/Tutorial';
 import { LessonGame } from './LessonGame';
 import { CONCEPTS, type ConceptKey, STAGES } from '../lib/lessons';
 import { usePrefs } from '../lib/prefs';
+import { Crown, Shuffle } from 'lucide-react';
 
 const PLAYERS = ['me', 'bot-1', 'bot-2', 'bot-3'];
 /** Zuschauen: Dora übernimmt deinen Platz, du siehst alle Karten */
 const WATCH_PLAYERS = ['bot-4', 'bot-1', 'bot-2', 'bot-3'];
 const BOT_DISPLAY: Record<string, string> = { 'bot-1': 'Anton', 'bot-2': 'Berta', 'bot-3': 'Carl', 'bot-4': 'Dora' };
+
+/** Taugt die Hand für ein Solo? Viele Trümpfe in einem Farbsolo oder viele Damen bzw. Buben */
+function soloWorthy(hand: string[]): boolean {
+  const rank = (r: string) => hand.filter((c) => c.split('-')[1] === r).length;
+  if (rank('Q') >= 5 || rank('J') >= 5) return true;
+  const highs = hand.filter((c) => ['H-10', 'C-Q', 'S-Q'].includes(c.split('-').slice(0, 2).join('-'))).length;
+  return highs >= 3 && (['clubs', 'spades', 'hearts', 'diamonds'] as const).some((mode) => countTrumps(hand, { mode, schweinchen: false }) >= 8);
+}
 
 function loadRules(): RuleSettings {
   try {
@@ -127,6 +137,7 @@ function FreePractice({ camera, onExit }: { camera: ReturnType<typeof useCamera>
     }
   };
   const [number, setNumber] = useState(1);
+  const [reroll, setReroll] = useState(0);
   // Zuschauen wie online: umschalten jederzeit, gilt ab dem nächsten Spiel
   const [players, setPlayers] = useState(PLAYERS);
   const [watchNext, setWatchNext] = useState(false);
@@ -153,7 +164,7 @@ function FreePractice({ camera, onExit }: { camera: ReturnType<typeof useCamera>
     [watching, players, state.hands],
   );
 
-  const gameId = `practice-${number}`;
+  const gameId = `practice-${number}-${reroll}`;
   const game: GameRow = useMemo(
     () => ({
       id: gameId,
@@ -226,6 +237,15 @@ function FreePractice({ camera, onExit }: { camera: ReturnType<typeof useCamera>
 
 
   const reactions = useReactions(null, 'me');
+  // Neu mischen: dasselbe Spiel mit neuen Karten – auf Wunsch so lange, bis ein Solo-Blatt kommt
+  const redeal = (soloHand: boolean) => {
+    const s = stateRef.current;
+    let g = createGame({ players, starter: s.starter, settings });
+    for (let i = 0; soloHand && !watching && i < 5000 && !soloWorthy(g.hands[0]); i++) g = createGame({ players, starter: s.starter, settings });
+    setReroll((r) => r + 1);
+    setState(g);
+  };
+
   const startGame = useCallback(async () => {
     const s = stateRef.current;
     // Bei Neugeben bleibt der Geber, sonst rückt er weiter
@@ -255,6 +275,29 @@ function FreePractice({ camera, onExit }: { camera: ReturnType<typeof useCamera>
               {BOT_LEVEL_LABELS[l]}
             </button>
           ))}
+        </div>
+        {/* Neu mischen – nur, solange noch keine Karte gespielt ist */}
+        <div className="flex shrink-0 items-center gap-0.5 rounded-lg bg-black/25 p-0.5">
+          <button
+            type="button"
+            className="tag flex items-center gap-1 rounded-md px-2 py-1 text-[10px] text-white/70 hover:text-white disabled:opacity-30"
+            onClick={() => redeal(false)}
+            disabled={state.phase !== 'reservations'}
+            title="Neue Karten für dieses Spiel"
+          >
+            <Shuffle className="size-3" /> Neu mischen
+          </button>
+          {!watching && (
+            <button
+              type="button"
+              className="tag flex items-center gap-1 rounded-md px-2 py-1 text-[10px] text-gold-200/80 hover:text-gold-200 disabled:opacity-30"
+              onClick={() => redeal(true)}
+              disabled={state.phase !== 'reservations'}
+              title="So lange mischen, bis du ein Blatt für ein Solo hast"
+            >
+              <Crown className="size-3" /> Solo-Blatt
+            </button>
+          )}
         </div>
       </TopBar>
       <GameView
