@@ -31,6 +31,7 @@ import {
 } from '../lib/gameText';
 import type { AchievementEvent } from '../lib/achievementFeed';
 import { eveningTitles } from '../lib/achievements';
+import { currentSession, sessionGames } from '../lib/session';
 import { moodOf } from '../lib/botMood';
 import { useCardOrder } from '../lib/cardOrder';
 import { giphyEnabled } from '../lib/giphy';
@@ -916,12 +917,43 @@ export function GameView({
     .map((p) => `${partyLabel(p)}${view.announcements[p] !== 120 ? `: ${levelLabel(view.announcements[p]!, p)}` : ''}`)
     .join(' · ');
 
-  const titles = useMemo(() => eveningTitles(results, finishedGames), [results, finishedGames]);
+  // Statistik der aktuellen Session (ein Tisch kann viele Abende haben) – umschaltbar auf alles
+  const session = useMemo(() => currentSession(results), [results]);
+  const [scope, setScope] = useState<'session' | 'gesamt'>('session');
+  const shownResults = scope === 'session' ? session.results : results;
+  const titles = useMemo(
+    () => eveningTitles(session.results, sessionGames(finishedGames, session)),
+    [session, finishedGames],
+  );
   const sidebar = (
     <div className="flex h-full flex-col gap-5 overflow-y-auto p-4">
       <section>
-        <h3 className="mb-2 text-xs font-semibold tracking-wider text-white/50 uppercase">Punkte heute</h3>
-        <ScoreSheet results={results} members={members} me={me} />
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h3 className="text-xs font-semibold tracking-wider text-white/50 uppercase">Punkte</h3>
+          {session.count > 1 && (
+            <span className="flex gap-0.5 rounded-lg bg-black/25 p-0.5" role="radiogroup" aria-label="Zeitraum">
+              {(['session', 'gesamt'] as const).map((k) => (
+                <button
+                  key={k}
+                  role="radio"
+                  aria-checked={scope === k}
+                  onClick={() => setScope(k)}
+                  className={`tag rounded-md px-2 py-0.5 text-[10px] ${scope === k ? 'bg-white/15 text-white' : 'text-white/50 hover:text-white'}`}
+                >
+                  {k === 'session' ? 'Diese Session' : 'Gesamt'}
+                </button>
+              ))}
+            </span>
+          )}
+        </div>
+        {session.start && (
+          <p className="tag mb-2 text-[10px] text-white/45">
+            {scope === 'session'
+              ? `Seit ${session.start.toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · ${session.games} ${session.games === 1 ? 'Spiel' : 'Spiele'}`
+              : `${session.count} Sessions · ${new Set(results.map((r) => r.game_id)).size} Spiele`}
+          </p>
+        )}
+        <ScoreSheet results={shownResults} members={members} me={me} />
       </section>
       <section>
         <h3 className="mb-2 text-xs font-semibold tracking-wider text-white/50 uppercase">Letzte Spiele</h3>
@@ -929,7 +961,7 @@ export function GameView({
       </section>
       {titles.length > 0 && (
         <section>
-          <h3 className="mb-2 text-xs font-semibold tracking-wider text-white/50 uppercase">Titel des Abends</h3>
+          <h3 className="mb-2 text-xs font-semibold tracking-wider text-white/50 uppercase">Titel dieser Session</h3>
           <ul className="space-y-1.5 text-sm">
             {titles.map((t) => (
               <li key={t.title} className="flex items-center justify-between gap-3" title={t.hint}>
