@@ -220,6 +220,54 @@ function paintAnswer(a: string) {
   return c;
 }
 
+/** Saloon-Kleidung auf die nackten Grundfiguren „malen“: Bereiche nach Ruhepose (T-Pose, y nach oben) */
+const OUTFITS = [
+  { shirt: 0xd9cdb4, vest: 0x3a2418, pants: 0x2e2a26, boots: 0x24160c },
+  { shirt: 0x8a2a2a, vest: 0x1c1c1e, pants: 0x3a3226, boots: 0x1a120c },
+  { shirt: 0xeae4d6, vest: 0x2b3550, pants: 0x4a3e30, boots: 0x2a1a0e },
+  { shirt: 0x5a6a4a, vest: 0x5a3a20, pants: 0x2a2420, boots: 0x1a120c },
+  { shirt: 0xc8b48c, vest: 0x6b1f24, pants: 0x1f1f22, boots: 0x3a2616 },
+  { shirt: 0x2a2a2e, vest: 0x8a6a3a, pants: 0x3a3a3a, boots: 0x140e08 },
+];
+function dress(mat: THREE.MeshStandardMaterial, height: number, halfSpan: number, k: number) {
+  const o = OUTFITS[k % OUTFITS.length];
+  const m = mat.clone();
+  m.normalScale = new THREE.Vector2(0.35, 0.35);
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, {
+      uShirt: { value: new THREE.Color(o.shirt) },
+      uVest: { value: new THREE.Color(o.vest) },
+      uPants: { value: new THREE.Color(o.pants) },
+      uBoots: { value: new THREE.Color(o.boots) },
+      uH: { value: height },
+      uSpan: { value: halfSpan },
+    });
+    sh.vertexShader = 'varying vec3 vBind;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;');
+    sh.fragmentShader =
+      'varying vec3 vBind;\nuniform vec3 uShirt, uVest, uPants, uBoots;\nuniform float uH, uSpan;\n' +
+      sh.fragmentShader.replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        float hy = vBind.y / uH;
+        float ax = abs(vBind.x);
+        float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+        float detail = 0.85 + 0.3 * lum;
+        bool hand = ax > uSpan * 0.78;
+        if (!hand && hy < 0.86) {
+          vec3 c;
+          if (hy < 0.17) c = uBoots;
+          else if (hy < 0.515) c = uPants;
+          else if (hy < 0.545) c = vec3(0.12, 0.08, 0.05);
+          else if (ax < uH * 0.125 && hy < 0.79) c = uVest;
+          else c = uShirt;
+          diffuseColor.rgb = c * detail;
+        }`,
+      );
+  };
+  m.customProgramCacheKey = () => 'saloon-dress';
+  return m;
+}
+
 export function SaloonLab() {
   const host = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
@@ -460,6 +508,8 @@ export function SaloonLab() {
       ph: number;
       seated: boolean;
       walk?: { from: THREE.Vector3; to: THREE.Vector3; speed: number };
+      /** echte animierte Figur geladen: eigene Idle-Bewegung aus */
+      real?: boolean;
     }
     const people: Person[] = [];
     const box = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number) => {
@@ -1090,35 +1140,69 @@ export function SaloonLab() {
         });
       }
     });
-    // Animierte Gäste (Quaternius, CC0): Figur + Animationsbibliothek mit gleichem Skelett
+    // Animierte Gäste (Quaternius, CC0): zwei Figuren + Animationsbibliothek mit gleichem Skelett.
+    // Sie ersetzen die Platzhalter-Figuren; die Platzhalter-Wurzel bleibt (für Position und Laufwege).
     const mixers: THREE.AnimationMixer[] = [];
-    void Promise.all([gltf.loadAsync(`${LAB}models/character.glb`), gltf.loadAsync(`${LAB}models/animations.glb`)])
-      .then(([ch, anim]) => {
-        const clips = anim.animations.length ? anim.animations : ch.animations;
-        const pick = (re: RegExp) => clips.find((c) => re.test(c.name));
-        const sit = pick(/sit.*idle|sitting.*idle|sit/i) ?? pick(/idle/i);
-        const stand = pick(/^idle|idle/i);
-        fitHeight(ch.scene, 5.4);
-        // Echte Figuren ersetzen die Platzhalter an den Spieltischen
-        people.forEach((p) => p.seated && p.root.parent && tables.some(({ g }) => g === p.root.parent) && (p.root.visible = false));
-        tables.flatMap(({ chairs }, ti) => chairs.filter((_, ci) => (ci + ti) % 6 !== 5)).forEach((chair) => {
-          const guest = SkeletonUtils.clone(ch.scene);
-          guest.traverse((o) => ((o.castShadow = true), (o.frustumCulled = false)));
-          const wp = chair.getWorldPosition(new THREE.Vector3());
-          guest.position.set(wp.x, -2.6, wp.z);
-          guest.rotation.y = chair.rotation.y + Math.PI + (chair.parent?.rotation.y ?? 0);
-          scene.add(guest);
-          const mixer = new THREE.AnimationMixer(guest);
-          const clip = sit ?? stand;
-          if (clip) {
-            const a = mixer.clipAction(clip);
-            a.time = Math.random() * clip.duration;
-            a.play();
+    const Q = `${LAB}models/quaternius/`;
+    void Promise.all([gltf.loadAsync(`${Q}Superhero_Male_FullBody.gltf`), gltf.loadAsync(`${Q}Superhero_Female_FullBody.gltf`), gltf.loadAsync(`${Q}animations.glb`)])
+      .then(([male, female, anim]) => {
+        const clip = (name: string) => anim.animations.find((c) => c.name === name)!;
+        const bodies = [male.scene, female.scene];
+        bodies.forEach((b) => fitHeight(b, 5.5));
+        people.forEach((p, idx) => {
+          const seed = Math.floor(p.ph * 1000);
+          const guest = SkeletonUtils.clone(bodies[seed % 2]);
+          guest.traverse((o) => {
+            o.castShadow = true;
+            o.frustumCulled = false;
+          });
+          // Kleidung anziehen (je Gast eigene Farben)
+          const body = bodies[seed % 2];
+          const bb = new THREE.Box3();
+          guest.traverse((o) => {
+            if (!(o instanceof THREE.SkinnedMesh)) return;
+            const mt = o.material as THREE.MeshStandardMaterial;
+            if (!/Superhero/i.test(mt.name)) return;
+            o.geometry.computeBoundingBox();
+            bb.copy(o.geometry.boundingBox!);
+            o.material = dress(mt, bb.max.y, bb.max.x, seed + idx);
+          });
+          void body;
+          // Modell schaut nach +z, unsere Figuren nach -z
+          guest.rotation.y = Math.PI;
+          guest.position.y = -2.6;
+          p.root.children.forEach((c) => (c.visible = false));
+          p.root.add(guest);
+          // Hut auf den Kopf-Knochen (die meisten tragen einen)
+          const headBone = guest.getObjectByName('Head');
+          if (headBone && seed % 10 < 9) {
+            guest.updateMatrixWorld(true);
+            const ws = headBone.getWorldScale(new THREE.Vector3());
+            const rs = p.root.getWorldScale(new THREE.Vector3());
+            const hat = new THREE.Group();
+            const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.04, 28), hatMat);
+            brim.scale.z = 0.85;
+            const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.33, 0.4, 20), hatMat);
+            crown.position.y = 0.2;
+            const band = new THREE.Mesh(new THREE.CylinderGeometry(0.335, 0.335, 0.08, 20), new THREE.MeshStandardMaterial({ color: 0x1a120c }));
+            band.position.y = 0.05;
+            brim.castShadow = crown.castShadow = true;
+            hat.add(brim, crown, band);
+            hat.scale.setScalar(rs.x / ws.x);
+            hat.position.y = (0.42 * rs.x) / ws.y;
+            headBone.add(hat);
           }
+          const mixer = new THREE.AnimationMixer(guest);
+          const c = p.walk ? clip('Walk_Loop') : p.seated ? clip(seed % 3 === 0 ? 'Sitting_Talking_Loop' : 'Sitting_Idle_Loop') : clip(seed % 2 ? 'Idle_Talking_Loop' : 'Idle_Loop');
+          const a = mixer.clipAction(c);
+          a.time = ((idx * 0.37) % 1) * c.duration;
+          a.timeScale = 0.9 + (seed % 5) * 0.05;
+          a.play();
           mixers.push(mixer);
+          p.real = true;
         });
       })
-      .catch(() => undefined);
+      .catch((e) => console.warn('Figuren nicht geladen', e));
 
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
@@ -1180,6 +1264,16 @@ export function SaloonLab() {
       // Gäste: atmen, schauen sich um, trinken ab und zu, Stehende wippen oder gehen
       people.forEach((p) => {
         const tt = t + p.ph;
+        if (p.real) {
+          if (p.walk) {
+            const w = p.walk;
+            const f = ((tt * w.speed) / w.from.distanceTo(w.to)) % 2;
+            const dir = f < 1 ? 1 : -1;
+            p.root.position.lerpVectors(w.from, w.to, f < 1 ? f : 2 - f);
+            p.root.rotation.y = Math.atan2(-(w.to.x - w.from.x) * dir, -(w.to.z - w.from.z) * dir);
+          }
+          return;
+        }
         p.upper.scale.y = 1 + Math.sin(tt * 1.7) * 0.012;
         p.head.rotation.y = Math.sin(tt * 0.31) * 0.55 + Math.sin(tt * 0.83) * 0.12;
         p.head.rotation.x = Math.sin(tt * 0.47) * 0.08 + (p.seated ? 0.12 : 0);
