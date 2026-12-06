@@ -11,6 +11,9 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { BRAND, fontsReady, JEWEL, MODES, paintSmoke, paintSoftDot } from './modes';
 
 // Entwurf 5 „Saloon-Fahrt“ (Kompositions-Skizze, alles prozedural): vier Tische in einem dunklen Raum,
@@ -21,13 +24,28 @@ const GOLD = '#e3c27a';
 const CARD_W = 0.62;
 const CARD_H = 0.87;
 const BASE = `${import.meta.env.BASE_URL}cards/`;
+const LAB = `${import.meta.env.BASE_URL}lab/`;
+/** Poly-Haven-Modelle (glTF, 1K): liegen sie unter public/lab/models/<name>/<name>_1k.gltf, ersetzen sie die Platzhalter */
+const MODEL = (name: string) => `${LAB}models/${name}/${name}_1k.gltf`;
+
+/** Skaliert ein Objekt so, dass seine Höhe `h` beträgt und es auf y=0 steht */
+function fitHeight(o: THREE.Object3D, h: number) {
+  const box = new THREE.Box3().setFromObject(o);
+  const size = box.getSize(new THREE.Vector3());
+  const k = h / (size.y || 1);
+  o.scale.multiplyScalar(k);
+  const b2 = new THREE.Box3().setFromObject(o);
+  o.position.y -= b2.min.y;
+  return o;
+}
 
 /** Tischpositionen im Raum (leicht versetzt, damit die Fahrt Kurven fliegt) */
+const TABLE_R = 3.3;
 const TABLES = [
   new THREE.Vector3(0, 0, 0),
-  new THREE.Vector3(9, 0, -5),
-  new THREE.Vector3(17, 0, 1.5),
-  new THREE.Vector3(25, 0, -4),
+  new THREE.Vector3(10.5, 0, -4),
+  new THREE.Vector3(21, 0, 0.5),
+  new THREE.Vector3(31.5, 0, -3.5),
 ];
 
 function canvasTex(c: HTMLCanvasElement) {
@@ -378,71 +396,131 @@ export function SaloonLab() {
       return new THREE.CanvasTexture(c);
     })();
 
+    const chairMat = new THREE.MeshStandardMaterial({ color: 0x4a2814, roughness: 0.55 });
+    const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, transparent: true, opacity: 0.28, clearcoat: 1, side: THREE.DoubleSide });
+    const whiskyMat = new THREE.MeshStandardMaterial({ color: 0xb8651a, roughness: 0.1, transparent: true, opacity: 0.85, emissive: 0x3a1a04 });
+    const ashMat = new THREE.MeshStandardMaterial({ color: 0x2a2622, roughness: 0.4, metalness: 0.6 });
+    const cigarMat = new THREE.MeshStandardMaterial({ color: 0x5a3418, roughness: 0.8 });
+    const emberMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 2.5, 0.6) });
+    /** Rauchquellen (Weltkoordinaten) für aufsteigende Schwaden */
+    const smokeSources: THREE.Vector3[] = [];
+    const embers: THREE.Mesh[] = [];
+    const glass = (g: THREE.Group, x: number, z: number) => {
+      const gl = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.15, 0.36, 24, 1, true), glassMat);
+      gl.position.set(x, 0.18, z);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.04, 24), glassMat);
+      base.position.set(x, 0.02, z);
+      const liquid = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.14, 24), whiskyMat);
+      liquid.position.set(x, 0.11, z);
+      liquid.castShadow = true;
+      g.add(gl, base, liquid);
+    };
+    const ashtray = (g: THREE.Group, x: number, z: number) => {
+      const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.08, 32), ashMat);
+      tray.position.set(x, 0.04, z);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.035, 10, 32), ashMat);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.set(x, 0.09, z);
+      const cigar = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.7, 12), cigarMat);
+      cigar.rotation.set(0, 0, Math.PI / 2 - 0.15);
+      cigar.position.set(x + 0.32, 0.12, z);
+      const ember = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 10), emberMat);
+      ember.position.set(x + 0.66, 0.17, z);
+      tray.castShadow = cigar.castShadow = true;
+      g.add(tray, rim, cigar, ember);
+      embers.push(ember);
+      smokeSources.push(new THREE.Vector3(x + 0.68, 0.2, z).add(g.position));
+    };
+    const coins = (g: THREE.Group, x: number, z: number, n: number) => {
+      for (let i = 0; i < n; i++) {
+        const c = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.025, 20), brassMat);
+        c.position.set(x + Math.sin(i * 2.4) * 0.25 * (i % 3 ? 1 : 0), 0.013 + (i % 3 === 0 ? i * 0.026 : 0), z + Math.cos(i * 2.4) * 0.2 * (i % 3 ? 1 : 0));
+        c.castShadow = true;
+        g.add(c);
+      }
+    };
+
     const makeTable = (pos: THREE.Vector3) => {
       const g = new THREE.Group();
       g.position.copy(pos);
       scene.add(g);
-      const top = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 0.12, 80), feltMat);
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(TABLE_R, TABLE_R, 0.12, 96), feltMat);
       top.position.y = -0.06;
       top.receiveShadow = true;
       g.add(top);
-      const rail = new THREE.Mesh(new THREE.TorusGeometry(2.45, 0.14, 20, 120), woodMat);
+      const rail = new THREE.Mesh(new THREE.TorusGeometry(TABLE_R + 0.08, 0.18, 20, 140), woodMat);
       rail.rotation.x = Math.PI / 2;
       rail.receiveShadow = true;
       rail.castShadow = true;
       g.add(rail);
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.6, 2.5, 24), woodMat);
+      const apron = new THREE.Mesh(new THREE.CylinderGeometry(TABLE_R, TABLE_R - 0.2, 0.45, 96, 1, true), woodMat);
+      apron.position.y = -0.3;
+      g.add(apron);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.8, 2.5, 24), woodMat);
       leg.position.y = -1.35;
       g.add(leg);
-      // Hängelampe: Schirm, Messingkappe, Kette
-      const lampY = 3.6;
-      const shade = new THREE.Mesh(new THREE.ConeGeometry(0.75, 0.5, 40, 1, true), shadeMat);
-      shade.position.y = lampY;
-      g.add(shade);
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(24, 19, 12) }));
-      bulb.position.y = lampY - 0.18;
-      g.add(bulb);
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.12, 16), brassMat);
-      cap.position.y = lampY + 0.28;
-      g.add(cap);
-      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 6, 6), brassMat);
-      cord.position.y = lampY + 3.3;
-      g.add(cord);
-      const spot = new THREE.SpotLight(0xffd9a0, 55, 14, Math.PI / 4.2, 0.6, 1.6);
-      spot.position.set(0, lampY - 0.2, 0);
-      spot.target.position.set(0, -1, 0);
+      const foot = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.3, 0.15, 32), woodMat);
+      foot.position.y = -2.53;
+      g.add(foot);
+      // Hängelampe an einem Drehpunkt unter der Decke, damit sie leicht pendeln kann
+      const lampY = 4.2;
+      const pivot = new THREE.Group();
+      pivot.position.y = 9.5;
+      g.add(pivot);
+      const lamp = new THREE.Group();
+      lamp.position.y = lampY - 9.5;
+      pivot.add(lamp);
+      const shade = new THREE.Mesh(new THREE.ConeGeometry(1.0, 0.6, 48, 1, true), shadeMat);
+      lamp.add(shade);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(24, 19, 12) }));
+      bulb.position.y = -0.2;
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.14, 16), brassMat);
+      cap.position.y = 0.34;
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 9.5 - lampY, 6), brassMat);
+      cord.position.y = 0.4 + (9.5 - lampY) / 2;
+      lamp.add(bulb, cap, cord);
+      const spot = new THREE.SpotLight(0xffd9a0, 75, 16, Math.PI / 3.6, 0.6, 1.6);
+      spot.position.set(0, -0.2, 0);
+      spot.target.position.set(0, -6, 0);
       spot.castShadow = true;
       spot.shadow.mapSize.set(1024, 1024);
       spot.shadow.bias = -0.0005;
       spot.shadow.radius = 4;
-      g.add(spot, spot.target);
+      lamp.add(spot, spot.target);
       const beam = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.6, 2.7, lampY - 0.2, 48, 1, true),
+        new THREE.CylinderGeometry(0.8, 3.6, lampY - 0.2, 48, 1, true),
         new THREE.MeshBasicMaterial({ map: coneTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }),
       );
-      beam.position.y = (lampY - 0.2) / 2;
-      g.add(beam);
-      // Stühle rundherum
-      const chairMat = new THREE.MeshStandardMaterial({ color: 0x4a2814, roughness: 0.55 });
-      for (let k = 1; k < 4; k++) {
-        const a = (k / 4) * Math.PI * 2;
+      beam.position.y = -(lampY - 0.2) / 2 - 0.2;
+      lamp.add(beam);
+      // Stühle: links, hinten, rechts (vorn bleibt frei für die Kamera)
+      const chairs: THREE.Group[] = [];
+      for (const a of [Math.PI / 2 - 0.15, Math.PI - 0.5, Math.PI + 0.5, (3 * Math.PI) / 2 + 0.15]) {
         const ch = new THREE.Group();
-        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.1, 0.9), chairMat);
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.12, 1.0), chairMat);
         seat.position.y = -1.0;
-        const back = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.2, 0.08), chairMat);
-        back.position.set(0, -0.4, 0.42);
+        const back = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.3, 0.1), chairMat);
+        back.position.set(0, -0.35, 0.47);
+        for (let r = 0; r < 3; r++) {
+          const slat = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.1, 0.06), woodMat);
+          slat.position.set(-0.3 + r * 0.3, -0.4, 0.47);
+          ch.add(slat);
+        }
+        back.scale.y = 0.25;
+        back.position.y = 0.2;
         ch.add(seat, back);
-        for (const [lx, lz] of [[-0.38, -0.38], [0.38, -0.38], [-0.38, 0.38], [0.38, 0.38]]) {
-          const l = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.55, 0.07), chairMat);
+        for (const [lx, lz] of [[-0.42, -0.42], [0.42, -0.42], [-0.42, 0.42], [0.42, 0.42]]) {
+          const l = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 1.55, 8), chairMat);
           l.position.set(lx, -1.8, lz);
           ch.add(l);
         }
-        ch.position.set(Math.sin(a) * 3.0, 0, Math.cos(a) * 3.0);
-        ch.rotation.y = a + (Math.random() - 0.5) * 0.3;
+        ch.position.set(Math.sin(a) * (TABLE_R + 0.9), 0, Math.cos(a) * (TABLE_R + 0.9));
+        ch.rotation.y = a + (Math.random() - 0.5) * 0.25;
         ch.traverse((o) => (o.castShadow = true));
         g.add(ch);
+        chairs.push(ch);
       }
-      return { g, shade };
+      return { g, shade, pivot, chairs, leg, foot };
     };
 
     const tables = TABLES.map(makeTable);
@@ -487,12 +565,19 @@ export function SaloonLab() {
       // Gewonnene Stiche als versetzter Stapel, verdeckte Hände der anderen
       for (let i = 0; i < 4; i++) g.add(card(null, -1.35 + i * 0.03, -0.55 + i * 0.02, 0.3 + i * 0.15, 0.007 * i));
       [
-        [0, -1.5, 0],
-        [1.55, -0.2, Math.PI / 2],
-        [-1.55, 0.35, -Math.PI / 2],
+        [0, -2.2, 0],
+        [2.3, -0.2, Math.PI / 2],
+        [-2.3, 0.35, -Math.PI / 2],
       ].forEach(([x, z, r]) => {
         for (let i = 0; i < 3; i++) g.add(card(null, x + Math.cos(r) * (i - 1) * 0.12, z - Math.sin(r) * (i - 1) * 0.12, r + (i - 1) * 0.12, 0.007 * i));
       });
+      // Tischleben: Gläser, Aschenbecher mit Zigarre, Münzen, Block mit Punkteliste
+      glass(g, 2.3, -1.3);
+      glass(g, -2.4, -0.8);
+      glass(g, 1.0, -2.4);
+      ashtray(g, -1.9, 1.5);
+      coins(g, 2.0, 1.2, 7);
+      for (let i = 0; i < 10; i++) g.add(card(null, 1.2, -1.2, -0.6, i * 0.007));
     }
     // Lebendiger Stich: vier Karten fliegen nacheinander von den Plätzen in die Mitte, dann zum Gewinner
     const trickSets = [
@@ -500,7 +585,7 @@ export function SaloonLab() {
       ['QH.jpg', 'TH.svg', 'JD.jpg', 'QC.jpg'],
       ['AC.svg', '9C.svg', 'KC.jpg', 'TC.svg'],
     ];
-    const seats = [new THREE.Vector3(0, 0, 1.4), new THREE.Vector3(-1.55, 0, 0.35), new THREE.Vector3(0, 0, -1.5), new THREE.Vector3(1.55, 0, -0.2)];
+    const seats = [new THREE.Vector3(0, 0, 1.9), new THREE.Vector3(-2.2, 0, 0.35), new THREE.Vector3(0, 0, -2.1), new THREE.Vector3(2.2, 0, -0.2)];
     const trick = seats.map((_, k) => {
       const c = card(faceMat(trickSets[0][k]), 0, 0, 0);
       tables[0].g.add(c);
@@ -563,9 +648,21 @@ export function SaloonLab() {
       shoe.rotation.y = -0.4;
       shoe.castShadow = true;
       g.add(shoe);
+      // Weitere Spieler am Halbkreis, Chip-Ablage des Gebers, Getränke
+      g.add(card(faceMat('QD.jpg'), -1.9, 0.9, 0.5));
+      g.add(card(faceMat('9H.svg'), -1.7, 1.05, 0.65, 0.01));
+      stack(g, -2.1, 1.7, 7, ['green', 'white']);
+      g.add(card(faceMat('JS.jpg'), 2.2, -0.2, -0.8));
+      g.add(card(faceMat('AD.svg'), 2.4, 0.0, -0.65, 0.01));
+      stack(g, 2.6, 0.9, 3, ['red']);
+      for (let k = 0; k < 5; k++) stack(g, -1.3 + k * 0.45, -2.2, 12 - k, [(['red', 'black', 'white', 'blue', 'green'] as const)[k]]);
+      glass(g, -2.6, -0.4);
+      glass(g, 1.2, 2.1);
+      ashtray(g, 2.3, -1.9);
     }
 
     const flyingChips: THREE.Mesh[] = [];
+    let spinChip!: THREE.Mesh;
     // ---- Szene 3: Poker – Royal Flush in der Mitte, Chips, Dealer-Button ----
     {
       const g = tables[2].g;
@@ -602,11 +699,23 @@ export function SaloonLab() {
       }
       btn.castShadow = true;
       g.add(btn);
+      glass(g, -2.5, 1.3);
+      glass(g, 2.6, -0.9);
+      glass(g, -1.0, -2.5);
+      ashtray(g, 2.2, 1.9);
+      coins(g, -2.3, -1.6, 6);
+      stack(g, 0.9, -2.3, 11, ['white', 'red']);
+      stack(g, 1.35, -2.25, 6, ['green']);
+      // Ein Chip, der auf der Kante kreiselt (Idle: jemand spielt nervös herum)
+      spinChip = new THREE.Mesh(chipGeo, chipMat.red);
+      spinChip.castShadow = true;
+      g.add(spinChip);
     }
 
     // ---- Szene 4: Quiz-Poker – Fragekarten, Chips, Notizblock und Stift ----
     const questionMats: THREE.MeshStandardMaterial[] = [];
     let quizCard!: THREE.Mesh;
+    let hourglass!: { g: THREE.Group; sand: THREE.Mesh };
     let answerMat!: THREE.MeshStandardMaterial;
     {
       const g = tables[3].g;
@@ -645,6 +754,26 @@ export function SaloonLab() {
       stack(g, -0.4, 1.0, 6, ['red', 'white']);
       stack(g, 0.1, 1.15, 4, ['blue']);
       stack(g, -1.7, 0.6, 7, ['black', 'green']);
+      glass(g, -2.4, -0.3);
+      glass(g, 2.5, -1.4);
+      ashtray(g, -1.2, 2.0);
+      // Eine Sanduhr für die Antwortzeit
+      const hg = new THREE.Group();
+      const capA = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.06, 20), woodMat);
+      const capB = capA.clone();
+      capB.position.y = 0.9;
+      const bulbA = new THREE.Mesh(new THREE.SphereGeometry(0.25, 20, 14), glassMat);
+      bulbA.scale.y = 1.4;
+      bulbA.position.y = 0.25;
+      const bulbB = bulbA.clone();
+      bulbB.position.y = 0.65;
+      const sand = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.25, 20), new THREE.MeshStandardMaterial({ color: 0xd9b46a }));
+      sand.position.y = 0.16;
+      hg.add(capA, capB, bulbA, bulbB, sand);
+      hg.position.set(1.9, 0.03, -1.9);
+      hg.traverse((o) => (o.castShadow = true));
+      g.add(hg);
+      hourglass = { g: hg, sand };
     }
     // Schrift erst nach dem Laden in die Fragekarten malen
     void fontsReady.then(() => {
@@ -685,6 +814,141 @@ export function SaloonLab() {
       my = (e.clientY / window.innerHeight) * 2 - 1;
     };
     window.addEventListener('pointermove', onMove);
+    // ---- Idle-Leben: Zigarrenrauch, Deckenventilatoren ----
+    const puffTex = new THREE.CanvasTexture(paintSoftDot(64));
+    const puffs = smokeSources.flatMap((src, si) =>
+      Array.from({ length: 18 }, (_, k) => {
+        const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0xd8d0c4, transparent: true, opacity: 0, depthWrite: false }));
+        m.userData = { src, off: k / 18, seed: si * 7 + k };
+        scene.add(m);
+        return m;
+      }),
+    );
+    const fanMat = new THREE.MeshStandardMaterial({ color: 0x3a2414, roughness: 0.5 });
+    const fans = [5.2, 15.8, 26.3].map((x, i) => {
+      const fan = new THREE.Group();
+      fan.position.set(x, 8.2, -1.5 - (i % 2) * 1.5);
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.3, 16), brassMat);
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2, 8), brassMat);
+      rod.position.y = 1.1;
+      fan.add(hub, rod);
+      for (let b = 0; b < 4; b++) {
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.04, 0.4), fanMat);
+        blade.position.x = 1.25;
+        const arm = new THREE.Group();
+        arm.rotation.y = (b / 4) * Math.PI * 2;
+        blade.rotation.x = 0.15;
+        arm.add(blade);
+        fan.add(arm);
+      }
+      fan.traverse((o) => (o.castShadow = true));
+      scene.add(fan);
+      return fan;
+    });
+
+    // ---- Echte Assets, falls vorhanden (sonst bleiben die Platzhalter) ----
+    const gltf = new GLTFLoader();
+    const tryModel = (name: string) => gltf.loadAsync(MODEL(name)).then((r) => r.scene).catch(() => null);
+    void new HDRLoader()
+      .loadAsync(`${LAB}env.hdr`)
+      .then((tex) => {
+        tex.mapping = THREE.EquirectangularReflectionMapping;
+        scene.environment = tex;
+        scene.environmentIntensity = 0.35;
+      })
+      .catch(() => undefined);
+    void tryModel('WoodenChair_01').then(async (m) => {
+      const chair = m ?? (await tryModel('painted_wooden_chair_02'));
+      if (!chair) return;
+      chair.traverse((o) => ((o.castShadow = true), (o.receiveShadow = true)));
+      fitHeight(chair, 3.3);
+      tables.forEach(({ chairs }) =>
+        chairs.forEach((ch) => {
+          const c = chair.clone();
+          c.position.y -= 2.6;
+          c.rotation.y = Math.PI;
+          ch.clear();
+          ch.add(c);
+        }),
+      );
+    });
+    void tryModel('lantern_chandelier_01').then((m) => {
+      if (!m) return;
+      fitHeight(m, 1.6);
+      tables.forEach(({ shade }) => {
+        const c = m.clone();
+        c.position.y = -0.9;
+        shade.visible = false;
+        shade.parent!.add(c);
+      });
+    });
+    void tryModel('round_wooden_table_01').then((m) => {
+      if (!m) return;
+      // Nur der Fuß: die Tischplatte bleibt unser Filz
+      fitHeight(m, 2.5);
+      const box = new THREE.Box3().setFromObject(m);
+      const w = box.getSize(new THREE.Vector3()).x;
+      tables.forEach(({ g, leg, foot }) => {
+        const c = m.clone();
+        c.scale.multiplyScalar(Math.min(1, (TABLE_R * 1.6) / w));
+        c.position.y = -2.6;
+        leg.visible = foot.visible = false;
+        g.add(c);
+      });
+    });
+    void Promise.all([tryModel('wine_barrel_01'), tryModel('wooden_barrels_01'), tryModel('wine_bottles_01')]).then(([barrel, barrels, bottles]) => {
+      if (barrel) {
+        fitHeight(barrel, 2.6);
+        [[22.5, -12.5], [24.2, -12.8], [37.5, -11], [-8, -13]].forEach(([x, z], i) => {
+          const c = barrel.clone();
+          c.position.set(x, c.position.y - 2.6, z);
+          c.rotation.y = i * 1.3;
+          scene.add(c);
+        });
+      }
+      if (barrels) {
+        fitHeight(barrels, 2.8);
+        barrels.position.set(-10, barrels.position.y - 2.6, -6);
+        scene.add(barrels);
+      }
+      if (bottles) {
+        fitHeight(bottles, 1.0);
+        [24, 27, 30, 33, 36].forEach((x) => {
+          const c = bottles.clone();
+          c.position.set(x, c.position.y - 0.4, -13);
+          scene.add(c);
+        });
+      }
+    });
+    // Animierte Gäste (Quaternius, CC0): Figur + Animationsbibliothek mit gleichem Skelett
+    const mixers: THREE.AnimationMixer[] = [];
+    void Promise.all([gltf.loadAsync(`${LAB}models/character.glb`), gltf.loadAsync(`${LAB}models/animations.glb`)])
+      .then(([ch, anim]) => {
+        const clips = anim.animations.length ? anim.animations : ch.animations;
+        const pick = (re: RegExp) => clips.find((c) => re.test(c.name));
+        const sit = pick(/sit.*idle|sitting.*idle|sit/i) ?? pick(/idle/i);
+        const stand = pick(/^idle|idle/i);
+        fitHeight(ch.scene, 5.4);
+        // Jeder zweite Stuhl bekommt einen Gast
+        tables.flatMap(({ chairs }, ti) => chairs.filter((_, ci) => (ci + ti) % 2 === 0)).forEach((chair) => {
+          const guest = SkeletonUtils.clone(ch.scene);
+          guest.traverse((o) => ((o.castShadow = true), (o.frustumCulled = false)));
+          const wp = chair.getWorldPosition(new THREE.Vector3());
+          guest.position.set(wp.x, -2.6, wp.z);
+          guest.rotation.y = chair.rotation.y + Math.PI;
+          scene.add(guest);
+          const mixer = new THREE.AnimationMixer(guest);
+          const clip = sit ?? stand;
+          if (clip) {
+            const a = mixer.clipAction(clip);
+            a.time = Math.random() * clip.duration;
+            a.play();
+          }
+          mixers.push(mixer);
+        });
+      })
+      .catch(() => undefined);
+
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
     const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.6, 6);
@@ -702,7 +966,7 @@ export function SaloonLab() {
       tiltV.uniforms.delta.value.set(0, 1 / el.clientHeight);
       camera.aspect = el.clientWidth / el.clientHeight;
       portrait = camera.aspect < 1;
-      camera.fov = portrait ? 60 : 38;
+      camera.fov = portrait ? 66 : 46;
       // Bildausschnitt nach oben schieben, damit der Tisch über dem Titel liegt
       camera.setViewOffset(el.clientWidth, el.clientHeight, 0, el.clientHeight * 0.14, el.clientWidth, el.clientHeight);
       camera.updateProjectionMatrix();
@@ -724,8 +988,8 @@ export function SaloonLab() {
       last = now;
       const t = clock.getElapsedTime();
       const tp = TABLES[activeRef.current];
-      wantLook.set(tp.x, 0.2, tp.z - 0.6);
-      want.set(tp.x + mx * 0.6 + Math.sin(t * 0.15) * 0.4, (portrait ? 5.5 : 3.1) - my * 0.4, tp.z + (portrait ? 7.5 : 5.6));
+      wantLook.set(tp.x, 0.4, tp.z - 1.2);
+      want.set(tp.x + mx * 1.0 + Math.sin(t * 0.15) * 0.6, (portrait ? 8 : 5.2) - my * 0.5, tp.z + (portrait ? 12 : 9.5));
       const dist = camPos.distanceTo(want);
       // bildratenunabhängig weich hinterher, im Bogen etwas höher
       const k = 1 - Math.exp(-dt * 1.6);
@@ -736,7 +1000,10 @@ export function SaloonLab() {
       camera.lookAt(look);
 
       // Lampen pendeln minimal
-      tables.forEach(({ shade }, i) => (shade.rotation.z = Math.sin(t * 0.8 + i) * 0.015));
+      tables.forEach(({ pivot }, i) => {
+        pivot.rotation.z = Math.sin(t * 0.7 + i * 1.3) * 0.022;
+        pivot.rotation.x = Math.sin(t * 0.53 + i * 2.1) * 0.014;
+      });
 
       dustSeed.forEach((d, i) => {
         d.y += d.s * dt;
@@ -789,6 +1056,35 @@ export function SaloonLab() {
         m.rotation.z = Math.sin(t * 2 + m.userData.ph) * 0.05;
       });
       rays.forEach((r, i) => ((r.material as THREE.MeshBasicMaterial).opacity = 0.75 + Math.sin(t * 0.3 + i) * 0.25));
+      // Zigarrenrauch steigt in Schwaden auf
+      puffs.forEach((p) => {
+        const { src, off, seed } = p.userData as { src: THREE.Vector3; off: number; seed: number };
+        const life = (t * 0.18 + off) % 1;
+        const m = p.material as THREE.SpriteMaterial;
+        p.position.set(src.x + Math.sin(life * 6 + seed) * 0.25 * life + life * 0.6, src.y + life * 3.2, src.z + Math.cos(life * 5 + seed) * 0.2 * life);
+        p.scale.setScalar(0.15 + life * 1.3);
+        m.opacity = Math.sin(life * Math.PI) * 0.22;
+      });
+      embers.forEach((e, i) => ((e.material as THREE.MeshBasicMaterial).color.setRGB(7 + Math.sin(t * 3 + i) * 3, 2 + Math.sin(t * 3 + i), 0.5)));
+      fans.forEach((f, i) => (f.rotation.y = t * (0.9 + i * 0.15)));
+      // Kreiselnder Chip: rollt auf der Kante aus, liegt kurz, startet neu
+      {
+        const lt = t % 6;
+        const spin = Math.max(0, 1 - lt / 4.5);
+        spinChip.position.set(-1.9, 0.2 * spin + 0.025, -0.6);
+        spinChip.rotation.order = 'YXZ';
+        spinChip.rotation.set((Math.PI / 2) * Math.min(1, spin * 1.6), t * 12 * spin, 0);
+      }
+      // Sanduhr: Sand rinnt, alle 9 s wird sie umgedreht
+      {
+        const lt = t % 9;
+        const flip = lt > 8.2 ? (lt - 8.2) / 0.8 : 0;
+        hourglass.g.rotation.z = flip * Math.PI;
+        hourglass.g.position.y = 0.03 + Math.sin(flip * Math.PI) * 0.6;
+        const k = Math.min(1, lt / 8);
+        hourglass.sand.scale.set(0.4 + k * 0.6, 0.4 + k * 0.6, 0.4 + k * 0.6);
+      }
+      mixers.forEach((m) => m.update(dt));
       composer.render();
       raf = requestAnimationFrame(tick);
     };
