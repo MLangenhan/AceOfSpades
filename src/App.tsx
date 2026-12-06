@@ -6,6 +6,7 @@ import { useGamepad } from './lib/gamepad';
 import { usePersonalSync } from './lib/personalSync';
 import { LabIndex } from './pages/lab/LabIndex';
 import { OrbitLab } from './pages/lab/OrbitLab';
+import { SalonLab } from './pages/lab/SalonLab';
 import { StormLab } from './pages/lab/StormLab';
 import { TableLab } from './pages/lab/TableLab';
 import { SpecialAchievementPop } from './lib/specialPop';
@@ -78,6 +79,7 @@ export function App() {
               <Route path="/lab/orbit" element={<OrbitLab />} />
               <Route path="/lab/tisch" element={<TableLab />} />
               <Route path="/lab/sturm" element={<StormLab />} />
+              <Route path="/lab/salon" element={<SalonLab />} />
               <Route
                 path="/"
                 element={

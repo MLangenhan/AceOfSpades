@@ -6,10 +6,11 @@ export function LabIndex() {
     ['/lab/orbit', 'Orbit', 'Vier Holo-Karten kreisen im Raum'],
     ['/lab/tisch', 'Der Tisch', 'Samttisch unter dem Spotlicht'],
     ['/lab/sturm', 'Kartensturm', 'Ein Schwarm formt das Spiel'],
+    ['/lab/salon', 'Salon', 'Spotlicht, schwebende Karten, ein Raum der lebt'],
   ];
   return (
     <div className="grid h-full place-items-center bg-black p-8 text-white">
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {items.map(([to, t, d]) => (
           <Link key={to} to={to} className="rounded-2xl bg-white/5 p-6 ring-1 ring-white/10 hover:bg-white/10">
             <span className="display block text-4xl">{t}</span>
