@@ -261,6 +261,13 @@ export function achievementProgress(userId: string, h: Omit<AchievementHistory, 
   } as Record<string, number>;
 }
 
+/** Liegt der Zeitpunkt zwischen 2 und 5 Uhr deutscher Zeit? (formatToParts, weil „de-DE“ sonst „02 Uhr“ liefert) */
+export function isNightOwlHour(at: Date): boolean {
+  const part = new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Europe/Berlin' }).formatToParts(at).find((p) => p.type === 'hour');
+  const hour = Number(part?.value);
+  return hour >= 2 && hour < 5;
+}
+
 export function historyAchievements(userId: string, h: AchievementHistory): string[] {
   const out = new Set<string>();
   const progress = achievementProgress(userId, h);
@@ -288,8 +295,7 @@ export function historyAchievements(userId: string, h: AchievementHistory): stri
   if (wasBehind && [...totals].every(([u, v]) => u === userId || v < me)) out.add('comeback');
 
   // Nachteule: Spielende zwischen 2 und 5 Uhr (deutsche Zeit)
-  const hour = Number(new Intl.DateTimeFormat('de-DE', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Europe/Berlin' }).format(h.finishedAt));
-  if (hour >= 2 && hour < 5) out.add('nachteule');
+  if (isNightOwlHour(h.finishedAt)) out.add('nachteule');
 
   return [...out];
 }

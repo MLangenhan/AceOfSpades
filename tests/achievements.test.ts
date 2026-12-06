@@ -1,4 +1,4 @@
-import { applyAction, botAction, createGame, type GameState, publicView } from '@engine';
+import { applyAction, botAction, createGame, type GameState, isNightOwlHour, publicView } from '@engine';
 import { describe, expect, it } from 'vitest';
 import { badgesOfGame, eveningTitles } from '../src/lib/achievements';
 import type { GameRow, ResultRow } from '../src/lib/supabase';
@@ -56,5 +56,15 @@ describe('Globale Erfolge', () => {
     }
     for (const k of seen) expect(ACHIEVEMENT_BY_KEY.has(k)).toBe(true);
     for (const k of ['ersterStich', 'fuchsjaeger', 'gegenDieAlten', 'keine90', 'doppelkopf']) expect(seen.has(k)).toBe(true);
+  });
+});
+
+describe('Nachteule', () => {
+  it('erkennt 2–5 Uhr deutscher Zeit (Winter und Sommer)', () => {
+    expect(isNightOwlHour(new Date('2026-12-06T01:30:00Z'))).toBe(true); // 2:30 MEZ
+    expect(isNightOwlHour(new Date('2026-12-06T03:59:00Z'))).toBe(true); // 4:59 MEZ
+    expect(isNightOwlHour(new Date('2026-12-06T00:59:00Z'))).toBe(false); // 1:59 MEZ
+    expect(isNightOwlHour(new Date('2026-12-06T04:00:00Z'))).toBe(false); // 5:00 MEZ
+    expect(isNightOwlHour(new Date('2026-07-01T00:30:00Z'))).toBe(true); // 2:30 MESZ
   });
 });
