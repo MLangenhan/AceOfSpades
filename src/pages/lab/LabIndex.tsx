@@ -7,6 +7,7 @@ export function LabIndex() {
     ['/lab/tisch', 'Der Tisch', 'Samttisch unter dem Spotlicht'],
     ['/lab/sturm', 'Kartensturm', 'Ein Schwarm formt das Spiel'],
     ['/lab/salon', 'Salon', 'Spotlicht, schwebende Karten, ein Raum der lebt'],
+    ['/lab/saloon', 'Saloon-Fahrt', 'Von Tisch zu Tisch, jedes Spiel als Szene'],
   ];
   return (
     <div className="grid h-full place-items-center bg-black p-8 text-white">

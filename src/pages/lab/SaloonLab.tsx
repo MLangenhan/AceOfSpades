@@ -1,0 +1,619 @@
+import '@fontsource/cormorant-garamond/500.css';
+import '@fontsource/cormorant-garamond/600.css';
+import '@fontsource/cormorant-garamond/500-italic.css';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import * as THREE from 'three';
+import { BRAND, fontsReady, JEWEL, MODES, paintSmoke, paintSoftDot } from './modes';
+
+// Entwurf 5 „Saloon-Fahrt“ (Kompositions-Skizze, alles prozedural): vier Tische in einem dunklen Raum,
+// jeder unter seiner eigenen Hängelampe, auf jedem liegt eine kleine Szene des Spiels.
+// Die Kamera fliegt von Tisch zu Tisch. Später echte Assets (Holz, Lampen, Bar) statt Platzhalter.
+
+const GOLD = '#e3c27a';
+const CARD_W = 0.62;
+const CARD_H = 0.87;
+const BASE = `${import.meta.env.BASE_URL}cards/`;
+
+/** Tischpositionen im Raum (leicht versetzt, damit die Fahrt Kurven fliegt) */
+const TABLES = [
+  new THREE.Vector3(0, 0, 0),
+  new THREE.Vector3(9, 0, -5),
+  new THREE.Vector3(17, 0, 1.5),
+  new THREE.Vector3(25, 0, -4),
+];
+
+function canvasTex(c: HTMLCanvasElement) {
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+/** Lädt ein Kartenbild (SVG oder JPG) scharf auf ein Canvas */
+function cardTex(file: string) {
+  const c = document.createElement('canvas');
+  c.width = 480;
+  c.height = 672;
+  const tex = canvasTex(c);
+  const img = new Image();
+  img.onload = () => {
+    const g = c.getContext('2d')!;
+    g.beginPath();
+    g.roundRect(0, 0, 480, 672, 26);
+    g.clip();
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, 480, 672);
+    g.drawImage(img, 0, 0, 480, 672);
+    tex.needsUpdate = true;
+  };
+  img.src = BASE + file;
+  return tex;
+}
+
+/** Fragekarte für Quiz-Poker: cremefarbenes Papier, Frage in Serifenschrift */
+function paintQuestion(q: string, n: number) {
+  const c = document.createElement('canvas');
+  c.width = 480;
+  c.height = 672;
+  const g = c.getContext('2d')!;
+  g.beginPath();
+  g.roundRect(0, 0, 480, 672, 26);
+  g.clip();
+  g.fillStyle = '#efe4c8';
+  g.fillRect(0, 0, 480, 672);
+  g.strokeStyle = '#7a4fa3';
+  g.lineWidth = 10;
+  g.strokeRect(24, 24, 432, 624);
+  g.fillStyle = '#7a4fa3';
+  g.textAlign = 'center';
+  g.font = '600 150px "Cormorant Garamond", Georgia, serif';
+  g.fillText('?', 240, 190);
+  g.font = '500 22px "IBM Plex Mono", monospace';
+  g.fillText(`FRAGE ${n}`, 240, 250);
+  g.fillStyle = '#2a2118';
+  g.font = 'italic 500 40px "Cormorant Garamond", Georgia, serif';
+  const words = q.split(' ');
+  let line = '';
+  let y = 340;
+  for (const w of words) {
+    if (g.measureText(line + w).width > 360) {
+      g.fillText(line.trim(), 240, y);
+      line = '';
+      y += 48;
+    }
+    line += w + ' ';
+  }
+  g.fillText(line.trim(), 240, y);
+  return c;
+}
+
+function paintButton() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#f4efe2';
+  g.fillRect(0, 0, 256, 256);
+  g.strokeStyle = '#1a1a1a';
+  g.lineWidth = 8;
+  g.beginPath();
+  g.arc(128, 128, 100, 0, Math.PI * 2);
+  g.stroke();
+  g.fillStyle = '#1a1a1a';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = '600 120px "Cormorant Garamond", Georgia, serif';
+  g.fillText('D', 128, 136);
+  return c;
+}
+
+function paintNotepad() {
+  const c = document.createElement('canvas');
+  c.width = 384;
+  c.height = 512;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#f6f1e3';
+  g.fillRect(0, 0, 384, 512);
+  g.strokeStyle = 'rgba(70,110,170,0.45)';
+  g.lineWidth = 2;
+  for (let y = 80; y < 512; y += 34) {
+    g.beginPath();
+    g.moveTo(0, y);
+    g.lineTo(384, y);
+    g.stroke();
+  }
+  g.strokeStyle = 'rgba(200,60,60,0.5)';
+  g.beginPath();
+  g.moveTo(60, 0);
+  g.lineTo(60, 512);
+  g.stroke();
+  g.fillStyle = '#2b3a5a';
+  g.font = 'italic 500 34px "Cormorant Garamond", Georgia, serif';
+  ['157 m ?', 'eher 160', 'Anna: 142', 'Ich: 157 ✓'].forEach((s, i) => g.fillText(s, 80, 108 + i * 68));
+  return c;
+}
+
+/** Rückseite im Salon-Look: dunkles Bordeaux mit Goldraute */
+function paintCardBack() {
+  const c = document.createElement('canvas');
+  c.width = 480;
+  c.height = 672;
+  const g = c.getContext('2d')!;
+  g.beginPath();
+  g.roundRect(0, 0, 480, 672, 26);
+  g.clip();
+  g.fillStyle = '#f4efe2';
+  g.fillRect(0, 0, 480, 672);
+  g.fillStyle = '#5a1420';
+  g.fillRect(22, 22, 436, 628);
+  g.strokeStyle = 'rgba(227,194,122,0.55)';
+  g.lineWidth = 2;
+  for (let i = -672; i < 480 + 672; i += 28) {
+    g.beginPath();
+    g.moveTo(i, 0);
+    g.lineTo(i + 672, 672);
+    g.moveTo(i, 672);
+    g.lineTo(i + 672, 0);
+    g.stroke();
+  }
+  g.strokeStyle = GOLD;
+  g.lineWidth = 6;
+  g.strokeRect(40, 40, 400, 592);
+  return c;
+}
+
+export function SaloonLab() {
+  const host = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState(0);
+  const activeRef = useRef(0);
+  activeRef.current = active;
+  const navigate = useNavigate();
+  const mode = MODES[active];
+  const jewel = JEWEL[mode.key];
+
+  useEffect(() => {
+    const el = host.current!;
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    el.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x070504);
+    scene.fog = new THREE.FogExp2(0x070504, 0.05);
+    const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 120);
+
+    scene.add(new THREE.AmbientLight(0xffe2c0, 0.05));
+    scene.add(new THREE.HemisphereLight(0x3a2a1a, 0x000000, 0.25));
+
+    // ---- Raum: Dielenboden, ferne warme Lichter (Bar, Fenster) ----
+    const floorTex = (() => {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const g = c.getContext('2d')!;
+      for (let i = 0; i < 8; i++) {
+        const v = 30 + Math.random() * 14;
+        g.fillStyle = `rgb(${v + 14},${v + 4},${v - 6})`;
+        g.fillRect(0, i * 64, 512, 64);
+        g.fillStyle = 'rgba(0,0,0,0.6)';
+        g.fillRect(0, i * 64, 512, 3);
+        for (let k = 0; k < 40; k++) {
+          g.fillStyle = `rgba(0,0,0,${Math.random() * 0.12})`;
+          g.fillRect(Math.random() * 512, i * 64 + Math.random() * 60, 60 + Math.random() * 160, 1.5);
+        }
+      }
+      const t = canvasTex(c);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(10, 10);
+      return t;
+    })();
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.7 }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set(12, -2.6, 0);
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    const dot = new THREE.CanvasTexture(paintSoftDot(64));
+    // Ferne Lichter: Petroleumlampen an der Wand, Barlicht
+    const farCount = 60;
+    const farPos = new Float32Array(farCount * 3);
+    for (let i = 0; i < farCount; i++) {
+      farPos[i * 3] = -10 + Math.random() * 44;
+      farPos[i * 3 + 1] = -0.5 + Math.random() * 4;
+      farPos[i * 3 + 2] = -16 - Math.random() * 10;
+    }
+    const farGeo = new THREE.BufferGeometry();
+    farGeo.setAttribute('position', new THREE.BufferAttribute(farPos, 3));
+    scene.add(new THREE.Points(farGeo, new THREE.PointsMaterial({ map: dot, color: 0xffb060, size: 1.4, transparent: true, opacity: 0.55, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })));
+
+    // ---- Gemeinsame Bausteine ----
+    const backTex = canvasTex(paintCardBack());
+    const cardGeo = new THREE.BoxGeometry(CARD_W, 0.006, CARD_H);
+    const edgeMat = new THREE.MeshStandardMaterial({ color: 0xf2ece0, roughness: 0.6 });
+    const backMat = new THREE.MeshStandardMaterial({ map: backTex, roughness: 0.45 });
+    const faceCache = new Map<string, THREE.Material>();
+    const faceMat = (file: string) => {
+      if (!faceCache.has(file)) faceCache.set(file, new THREE.MeshStandardMaterial({ map: cardTex(file), roughness: 0.4 }));
+      return faceCache.get(file)!;
+    };
+    /** Karte flach auf den Tisch: up = Vorderseite oben */
+    const card = (front: THREE.Material | null, x: number, z: number, rotY = 0, lift = 0, tiltX = 0) => {
+      const m = new THREE.Mesh(cardGeo, [edgeMat, edgeMat, front ?? backMat, backMat, edgeMat, edgeMat]);
+      m.position.set(x, 0.01 + lift, z);
+      m.rotation.set(tiltX, rotY, 0);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      return m;
+    };
+
+    const chipGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.05, 40);
+    const chipCols = { red: 0x8e1f33, black: 0x141414, white: 0xe8dcc0, blue: 0x1f3f73, green: 0x1d5a3a };
+    const chipMat = Object.fromEntries(Object.entries(chipCols).map(([k, c]) => [k, new THREE.MeshStandardMaterial({ color: c, roughness: 0.35, metalness: 0.1 })])) as unknown as Record<keyof typeof chipCols, THREE.Material>;
+    const stack = (g: THREE.Group, x: number, z: number, n: number, cols: (keyof typeof chipCols)[]) => {
+      for (let i = 0; i < n; i++) {
+        const c = new THREE.Mesh(chipGeo, chipMat[cols[i % cols.length]]);
+        c.position.set(x + Math.sin(i * 2.1) * 0.015, 0.03 + i * 0.052, z + Math.cos(i * 1.7) * 0.015);
+        c.castShadow = true;
+        g.add(c);
+      }
+    };
+
+    // ---- Ein Tisch mit Lampe ----
+    const feltMat = new THREE.MeshStandardMaterial({ color: 0x0a3423, roughness: 0.95 });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x3a1f10, roughness: 0.45, metalness: 0.05 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xb08a3e, metalness: 1, roughness: 0.3 });
+    const shadeMat = new THREE.MeshStandardMaterial({ color: 0x1c3a2a, roughness: 0.5, side: THREE.DoubleSide, emissive: 0x000000 });
+    const coneTex = (() => {
+      const c = document.createElement('canvas');
+      c.width = 4;
+      c.height = 256;
+      const g = c.getContext('2d')!;
+      const gr = g.createLinearGradient(0, 0, 0, 256);
+      gr.addColorStop(0, 'rgba(255,214,150,0.22)');
+      gr.addColorStop(1, 'rgba(255,214,150,0.0)');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, 4, 256);
+      return new THREE.CanvasTexture(c);
+    })();
+
+    const makeTable = (pos: THREE.Vector3) => {
+      const g = new THREE.Group();
+      g.position.copy(pos);
+      scene.add(g);
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 0.12, 80), feltMat);
+      top.position.y = -0.06;
+      top.receiveShadow = true;
+      g.add(top);
+      const rail = new THREE.Mesh(new THREE.TorusGeometry(2.45, 0.14, 20, 120), woodMat);
+      rail.rotation.x = Math.PI / 2;
+      rail.receiveShadow = true;
+      rail.castShadow = true;
+      g.add(rail);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.6, 2.5, 24), woodMat);
+      leg.position.y = -1.35;
+      g.add(leg);
+      // Hängelampe: Schirm, Messingkappe, Kette
+      const lampY = 3.6;
+      const shade = new THREE.Mesh(new THREE.ConeGeometry(0.75, 0.5, 40, 1, true), shadeMat);
+      shade.position.y = lampY;
+      g.add(shade);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 16), new THREE.MeshBasicMaterial({ color: 0xffe6b8 }));
+      bulb.position.y = lampY - 0.18;
+      g.add(bulb);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.12, 16), brassMat);
+      cap.position.y = lampY + 0.28;
+      g.add(cap);
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 6, 6), brassMat);
+      cord.position.y = lampY + 3.3;
+      g.add(cord);
+      const spot = new THREE.SpotLight(0xffd9a0, 110, 14, Math.PI / 4.2, 0.6, 1.6);
+      spot.position.set(0, lampY - 0.2, 0);
+      spot.target.position.set(0, -1, 0);
+      spot.castShadow = true;
+      spot.shadow.mapSize.set(1024, 1024);
+      spot.shadow.bias = -0.0005;
+      spot.shadow.radius = 4;
+      g.add(spot, spot.target);
+      const beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.6, 2.7, lampY - 0.2, 48, 1, true),
+        new THREE.MeshBasicMaterial({ map: coneTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }),
+      );
+      beam.position.y = (lampY - 0.2) / 2;
+      g.add(beam);
+      return { g, shade };
+    };
+
+    const tables = TABLES.map(makeTable);
+
+    // ---- Szene 1: Doppelkopf – Fächer mit Kreuz-Damen, Dulle, Fuchs, Karlchen + Stiche ----
+    {
+      const g = tables[0].g;
+      const fan = ['QC.jpg', 'QC.jpg', 'TH.svg', 'AD.svg', 'JC.jpg'];
+      fan.forEach((f, i) => {
+        const a = (i - 2) * 0.22;
+        const c = card(faceMat(f), Math.sin(a) * 1.1, 2.1 - Math.cos(a) * 1.1, -a, 0.012 * i);
+        g.add(c);
+      });
+      // Gewonnene Stiche als versetzter Stapel, verdeckte Hände der anderen
+      for (let i = 0; i < 4; i++) g.add(card(null, -1.35 + i * 0.03, -0.55 + i * 0.02, 0.3 + i * 0.15, 0.007 * i));
+      [
+        [0, -1.5, 0],
+        [1.55, -0.2, Math.PI / 2],
+        [-1.55, 0.35, -Math.PI / 2],
+      ].forEach(([x, z, r]) => {
+        for (let i = 0; i < 3; i++) g.add(card(null, x + Math.cos(r) * (i - 1) * 0.12, z - Math.sin(r) * (i - 1) * 0.12, r + (i - 1) * 0.12, 0.007 * i));
+      });
+      // Mittlerer Stich: drei Karten offen
+      ['KS.jpg', 'AS.svg', '9S.svg'].forEach((f, i) => g.add(card(faceMat(f), 0.35 + (i - 1) * 0.25, -0.35, (i - 1) * 0.5 + 0.2, 0.008 * i)));
+    }
+
+    // ---- Szene 2: Blackjack – Geber zeigt König, eine verdeckt; Spieler hat Ass + König ----
+    {
+      const g = tables[1].g;
+      g.add(card(faceMat('KS.jpg'), -0.36, -1.0, 0.05));
+      g.add(card(null, 0.3, -1.0, -0.08));
+      g.add(card(faceMat('AH.svg'), -0.2, 0.6, -0.12));
+      g.add(card(faceMat('KH.jpg'), 0.12, 0.72, 0.1, 0.01));
+      g.add(card(faceMat('9D.svg'), 1.3, 0.25, 0.4));
+      g.add(card(faceMat('TC.svg'), 1.55, 0.3, 0.55, 0.01));
+      stack(g, -0.2, 1.4, 6, ['red', 'red', 'white']);
+      stack(g, 0.3, 1.45, 4, ['black']);
+      stack(g, 1.6, 0.95, 5, ['blue', 'white']);
+      // Kartenschuh des Gebers
+      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.45, 1.0), woodMat);
+      shoe.position.set(1.35, 0.22, -1.1);
+      shoe.rotation.y = -0.4;
+      shoe.castShadow = true;
+      g.add(shoe);
+    }
+
+    // ---- Szene 3: Poker – Royal Flush in der Mitte, Chips, Dealer-Button ----
+    {
+      const g = tables[2].g;
+      ['TS.svg', 'JS.jpg', 'QS.jpg', 'KS.jpg', 'AS.svg'].forEach((f, i) => g.add(card(faceMat(f), (i - 2) * 0.7, -0.15, 0)));
+      // Zwei verdeckte Karten vor jedem Platz
+      [
+        [0, 1.4],
+        [-1.6, 0.9],
+        [1.6, 0.9],
+        [0, -1.6],
+      ].forEach(([x, z]) => {
+        const r = Math.atan2(x, z);
+        g.add(card(null, x - 0.12, z, r + 0.1));
+        g.add(card(null, x + 0.12, z, r - 0.1, 0.007));
+      });
+      // Pot in der Mitte vorne, Stapel bei den Spielern
+      stack(g, -0.5, 0.75, 7, ['black', 'red']);
+      stack(g, -0.1, 0.85, 5, ['blue']);
+      stack(g, 0.35, 0.7, 9, ['green', 'white']);
+      stack(g, -1.8, 0.2, 10, ['red']);
+      stack(g, 1.9, 0.1, 8, ['black', 'blue']);
+      const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.06, 40), [
+        new THREE.MeshStandardMaterial({ color: 0xf4efe2 }),
+        new THREE.MeshStandardMaterial({ map: canvasTex(paintButton()), roughness: 0.4 }),
+        new THREE.MeshStandardMaterial({ color: 0xf4efe2 }),
+      ]);
+      btn.position.set(0.75, 0.03, 1.25);
+      btn.castShadow = true;
+      g.add(btn);
+    }
+
+    // ---- Szene 4: Quiz-Poker – Fragekarten, Chips, Notizblock und Stift ----
+    const questionMats: THREE.MeshStandardMaterial[] = [];
+    {
+      const g = tables[3].g;
+      const qs = ['Wie hoch ist der Kölner Dom in Metern?', 'Wie viele Knochen hat ein Mensch?', 'In welchem Jahr fiel die Mauer?'];
+      qs.forEach((q, i) => {
+        const mat = new THREE.MeshStandardMaterial({ map: canvasTex(paintQuestion(q, i + 1)), roughness: 0.6 });
+        questionMats.push(mat);
+        g.add(card(mat, -0.75 + i * 0.75, -0.35 + Math.abs(i - 1) * 0.12, (i - 1) * 0.18, 0.006 * i));
+      });
+      // Stapel weiterer Fragen
+      for (let i = 0; i < 8; i++) g.add(card(null, -1.6, -1.05, 0.5, i * 0.007));
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.05, 1.2), [
+        edgeMat,
+        edgeMat,
+        new THREE.MeshStandardMaterial({ map: canvasTex(paintNotepad()), roughness: 0.8 }),
+        edgeMat,
+        edgeMat,
+        edgeMat,
+      ]);
+      pad.position.set(1.3, 0.03, 0.75);
+      pad.rotation.y = -0.35;
+      pad.castShadow = true;
+      g.add(pad);
+      const pencil = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.1, 6), new THREE.MeshStandardMaterial({ color: 0xd9a52a, roughness: 0.5 }));
+      pencil.rotation.set(Math.PI / 2, 0, 0.9);
+      pencil.position.set(1.0, 0.07, 1.25);
+      pencil.castShadow = true;
+      g.add(pencil);
+      stack(g, -0.4, 1.0, 6, ['red', 'white']);
+      stack(g, 0.1, 1.15, 4, ['blue']);
+      stack(g, -1.7, 0.6, 7, ['black', 'green']);
+    }
+    // Schrift erst nach dem Laden in die Fragekarten malen
+    void fontsReady.then(() => {
+      const qs = ['Wie hoch ist der Kölner Dom in Metern?', 'Wie viele Knochen hat ein Mensch?', 'In welchem Jahr fiel die Mauer?'];
+      questionMats.forEach((m, i) => {
+        m.map?.dispose();
+        m.map = canvasTex(paintQuestion(qs[i], i + 1));
+        m.needsUpdate = true;
+      });
+    });
+
+    // ---- Atmosphäre: Staub in den Lichtkegeln, Rauch im Raum ----
+    const DUST = 900;
+    const dustPos = new Float32Array(DUST * 3);
+    const dustSeed = Array.from({ length: DUST }, (_, i) => ({ t: i % 4, r: Math.sqrt(Math.random()) * 2.4, a: Math.random() * Math.PI * 2, y: Math.random() * 3.6, s: 0.04 + Math.random() * 0.12 }));
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+    scene.add(new THREE.Points(dustGeo, new THREE.PointsMaterial({ map: dot, color: 0xfff0d0, size: 0.05, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending })));
+    const smokeTex = new THREE.CanvasTexture(paintSmoke(256));
+    const smokes = Array.from({ length: 14 }, () => {
+      const m = new THREE.Mesh(
+        new THREE.PlaneGeometry(12, 5),
+        new THREE.MeshBasicMaterial({ map: smokeTex, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xc9b088 }),
+      );
+      m.position.set(-6 + Math.random() * 38, 0.5 + Math.random() * 3, -10 + Math.random() * 10);
+      m.userData = { v: (Math.random() < 0.5 ? -1 : 1) * (0.1 + Math.random() * 0.2) };
+      scene.add(m);
+      return m;
+    });
+
+    let mx = 0;
+    let my = 0;
+    const onMove = (e: PointerEvent) => {
+      mx = (e.clientX / window.innerWidth) * 2 - 1;
+      my = (e.clientY / window.innerHeight) * 2 - 1;
+    };
+    window.addEventListener('pointermove', onMove);
+    let portrait = false;
+    const resize = () => {
+      renderer.setSize(el.clientWidth, el.clientHeight);
+      camera.aspect = el.clientWidth / el.clientHeight;
+      portrait = camera.aspect < 1;
+      camera.fov = portrait ? 60 : 38;
+      camera.updateProjectionMatrix();
+    };
+    resize();
+    window.addEventListener('resize', resize);
+
+    // Kamera: fliegt im Bogen zum nächsten Tisch, schaut leicht schräg von vorn auf die Szene
+    const camPos = new THREE.Vector3(-4, 6, 12);
+    const look = new THREE.Vector3(0, 0, 0);
+    const want = new THREE.Vector3();
+    const wantLook = new THREE.Vector3();
+    let raf = 0;
+    let last = performance.now();
+    const clock = new THREE.Clock();
+    const tick = () => {
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const t = clock.getElapsedTime();
+      const tp = TABLES[activeRef.current];
+      wantLook.set(tp.x, -0.4, tp.z + 0.9);
+      want.set(tp.x + mx * 0.6 + Math.sin(t * 0.15) * 0.4, (portrait ? 6.8 : 4.4) - my * 0.4, tp.z + (portrait ? 6.8 : 5.4));
+      const dist = camPos.distanceTo(want);
+      // bildratenunabhängig weich hinterher, im Bogen etwas höher
+      const k = 1 - Math.exp(-dt * 1.6);
+      camPos.lerp(want, k);
+      camPos.y += Math.min(dist, 8) * k * 0.35;
+      look.lerp(wantLook, 1 - Math.exp(-dt * 2.2));
+      camera.position.copy(camPos);
+      camera.lookAt(look);
+
+      // Lampen pendeln minimal
+      tables.forEach(({ shade }, i) => (shade.rotation.z = Math.sin(t * 0.8 + i) * 0.015));
+
+      dustSeed.forEach((d, i) => {
+        d.y += d.s * dt;
+        if (d.y > 3.5) d.y = 0;
+        const a = d.a + t * 0.05;
+        const rr = d.r * (0.3 + (3.5 - d.y) / 4.5);
+        const p = TABLES[d.t];
+        dustPos[i * 3] = p.x + Math.cos(a) * rr;
+        dustPos[i * 3 + 1] = d.y;
+        dustPos[i * 3 + 2] = p.z + Math.sin(a) * rr;
+      });
+      dustGeo.attributes.position.needsUpdate = true;
+      smokes.forEach((m) => {
+        m.position.x += m.userData.v * dt;
+        if (m.position.x > 34) m.position.x = -8;
+        if (m.position.x < -8) m.position.x = 34;
+        m.lookAt(camera.position);
+      });
+      renderer.render(scene, camera);
+      raf = requestAnimationFrame(tick);
+    };
+    tick();
+
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('resize', resize);
+      renderer.dispose();
+      el.removeChild(renderer.domElement);
+    };
+  }, []);
+
+  const go = (d: number) => setActive((a) => (a + d + 4) % 4);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowRight') go(1);
+      if (e.key === 'ArrowLeft') go(-1);
+    };
+    let lock = 0;
+    const onWheel = (e: WheelEvent) => {
+      if (Date.now() < lock) return;
+      lock = Date.now() + 900;
+      go(e.deltaY > 0 || e.deltaX > 0 ? 1 : -1);
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('wheel', onWheel);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('wheel', onWheel);
+    };
+  }, []);
+
+  return (
+    <div className="relative h-full w-full overflow-hidden bg-black text-[#f3ead6] select-none">
+      <div ref={host} className="absolute inset-0" />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_40%,rgba(0,0,0,0.8)_100%)]" />
+
+      <header className="absolute inset-x-0 top-0 flex items-center justify-between px-10 py-7">
+        <span className="text-3xl tracking-[0.08em]" style={{ fontFamily: '"Cormorant Garamond", serif', fontWeight: 600 }}>
+          {BRAND}
+        </span>
+        <nav className="tag hidden gap-8 text-[10px] tracking-[0.3em] text-[#e3c27a]/70 sm:flex">
+          {MODES.map((m, i) => (
+            <button key={m.key} onClick={() => setActive(i)} className={i === active ? 'text-[#f3dfa2]' : 'hover:text-[#f3dfa2]'}>
+              {m.title.toUpperCase()}
+            </button>
+          ))}
+        </nav>
+      </header>
+
+      <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 px-6 pb-10 text-center">
+        <AnimatePresence mode="wait">
+          <motion.div key={mode.key} initial={{ opacity: 0, y: 16, filter: 'blur(6px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} exit={{ opacity: 0, y: -10, filter: 'blur(6px)' }} transition={{ duration: 0.5 }} className="flex flex-col items-center gap-2">
+            <span className="tag flex items-center gap-3 text-[10px] tracking-[0.35em]" style={{ color: jewel }}>
+              <span className="h-px w-10" style={{ background: `linear-gradient(90deg, transparent, ${GOLD})` }} />
+              TISCH {active + 1} · {mode.players.toUpperCase()}
+              <span className="h-px w-10" style={{ background: `linear-gradient(90deg, ${GOLD}, transparent)` }} />
+            </span>
+            <h1
+              className="bg-clip-text text-6xl leading-none text-transparent sm:text-8xl"
+              style={{ fontFamily: '"Cormorant Garamond", serif', fontWeight: 500, fontStyle: 'italic', backgroundImage: 'linear-gradient(180deg, #fbf1d3 0%, #e3c27a 45%, #9c7a35 100%)' }}
+            >
+              {mode.title}
+            </h1>
+          </motion.div>
+        </AnimatePresence>
+        <div className="mt-2 flex items-center gap-5">
+          <button className="grid size-11 place-items-center rounded-full text-[#e3c27a] ring-1 ring-[#e3c27a]/40 transition hover:bg-[#e3c27a]/10" onClick={() => go(-1)} aria-label="Vorheriger Tisch">
+            <ArrowLeft className="size-4" />
+          </button>
+          <button
+            className="tag rounded-full px-9 py-3.5 text-[11px] tracking-[0.3em] text-[#1a1408] transition hover:scale-[1.03]"
+            style={{ background: 'linear-gradient(180deg, #f6e3a8, #c9a24f)', boxShadow: '0 0 0 1px rgba(255,240,200,0.5) inset, 0 10px 40px rgba(201,162,79,0.35)' }}
+            onClick={() => mode.live && navigate('/')}
+          >
+            {mode.live ? 'PLATZ NEHMEN' : 'BALD VERFÜGBAR'}
+          </button>
+          <button className="grid size-11 place-items-center rounded-full text-[#e3c27a] ring-1 ring-[#e3c27a]/40 transition hover:bg-[#e3c27a]/10" onClick={() => go(1)} aria-label="Nächster Tisch">
+            <ArrowRight className="size-4" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
