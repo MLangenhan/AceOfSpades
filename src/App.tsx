@@ -4,6 +4,12 @@ import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-d
 import { AuthProvider, useAuth } from './lib/auth';
 import { useGamepad } from './lib/gamepad';
 import { usePersonalSync } from './lib/personalSync';
+import { LabIndex } from './pages/lab/LabIndex';
+import { OrbitLab } from './pages/lab/OrbitLab';
+import { SalonLab } from './pages/lab/SalonLab';
+import { SaloonLab } from './pages/lab/SaloonLab';
+import { StormLab } from './pages/lab/StormLab';
+import { TableLab } from './pages/lab/TableLab';
 import { SpecialAchievementPop } from './lib/specialPop';
 import { usePrefs } from './lib/prefs';
 import { configureSound } from './lib/sound';
@@ -69,6 +75,13 @@ export function App() {
             <Routes>
               <Route path="/login" element={<LoginPage />} />
               <Route path="/uebung" element={<PracticePage />} />
+              {/* Entwürfe für die neue Kartenspiel-Startseite */}
+              <Route path="/lab" element={<LabIndex />} />
+              <Route path="/lab/orbit" element={<OrbitLab />} />
+              <Route path="/lab/tisch" element={<TableLab />} />
+              <Route path="/lab/sturm" element={<StormLab />} />
+              <Route path="/lab/salon" element={<SalonLab />} />
+              <Route path="/lab/saloon" element={<SaloonLab />} />
               <Route
                 path="/"
                 element={
