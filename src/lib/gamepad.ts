@@ -91,7 +91,14 @@ export function useGamepad() {
         if (y < -STICK) down.add(String(UP));
         if (y > STICK) down.add(String(DOWN));
       }
+      // Fenster nicht im Fokus (anderes Fenster/Tab, z. B. ein Spiel): Eingaben ignorieren.
+      // Gehaltene Tasten gelten als verbraucht, damit sie beim Zurückkehren nicht nachträglich auslösen.
+      const focused = document.hasFocus() && document.visibilityState === 'visible';
       for (const id of down) {
+        if (!focused) {
+          held.set(id, Infinity);
+          continue;
+        }
         const n = Number(id);
         const dir: Dir | null = n === LEFT ? 'left' : n === RIGHT ? 'right' : n === UP ? 'up' : n === DOWN ? 'down' : null;
         const due = held.get(id);
