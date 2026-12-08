@@ -27,7 +27,7 @@ import { BlackjackHome } from './pages/BlackjackHome';
 import { BlackjackLocalPage } from './pages/BlackjackLocalPage';
 import { BlackjackStatsPage } from './pages/BlackjackStatsPage';
 import { BlackjackTablePage } from './pages/BlackjackTablePage';
-import { AchievementsPage } from './pages/AchievementsPage';
+import { AchievementsPage, ProfilePage } from './pages/AchievementsPage';
 import { TablePage } from './pages/TablePage';
 
 function GamepadSupport() {
@@ -143,6 +143,14 @@ export function App() {
                 element={
                   <RequireAuth>
                     <AchievementsPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/profil"
+                element={
+                  <RequireAuth>
+                    <ProfilePage />
                   </RequireAuth>
                 }
               />

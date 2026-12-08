@@ -15,6 +15,7 @@ import { BJ_COUNTER_KEYS } from '@blackjack';
 import { Check, Lock, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { AchievementBadge } from '../components/AchievementBadge';
 import { Nametag } from '../components/Nametag';
 import { TitleShop } from '../components/TitleShop';
@@ -65,13 +66,13 @@ const RARITY_BG: Record<Rarity, string> = {
 type Tab = 'erfolge' | 'vitrine' | 'shop' | 'verleihen';
 
 /** Trophäenschrank: Vorschau des Namensschilds, Erfolge, Vitrine und Titel-Shop */
-export function AchievementsContent({ game = 'doppelkopf' }: { game?: GameKey }) {
+export function AchievementsContent({ game = 'doppelkopf', profilePage = false }: { game?: GameKey; profilePage?: boolean }) {
   const ACHIEVEMENTS = achievementsOf(game);
   const TITLES = titlesOf(game);
   const { session, profile } = useAuth();
   const me = session?.user.id ?? null;
   const toast = useToast();
-  const [tab, setTab] = useState<Tab>('erfolge');
+  const [tab, setTab] = useState<Tab>(profilePage ? 'vitrine' : 'erfolge');
   const [all, setAll] = useState<Earned[] | null>(null);
   const [names, setNames] = useState(new Map<string, string>());
   // Admins dürfen Sonderabzeichen verleihen
@@ -216,8 +217,30 @@ export function AchievementsContent({ game = 'doppelkopf' }: { game?: GameKey })
           </VideoTile>
         </div>
         <div>
-          <h1 className="display text-6xl sm:text-7xl">Trophäenschrank</h1>
-          {game === 'blackjack' && <p className="tag mt-1 text-[11px] text-white/50">Blackjack · Punkte gelten nur für Blackjack-Titel</p>}
+          <h1 className="display text-6xl sm:text-7xl">{profilePage ? 'Profil' : 'Trophäenschrank'}</h1>
+          {profilePage ? (
+            <p className="tag mt-1 text-[11px] text-white/50">Für alle Spiele · Abzeichen aus jedem Spiel, Rahmen und Avatar</p>
+          ) : (
+            <p className="tag mt-1 text-[11px] text-white/50">
+              {game === 'blackjack' ? 'Blackjack · Punkte gelten nur für Blackjack-Titel · ' : 'Doppelkopf · '}
+              <Link to="/profil" className="text-gold-300 hover:text-gold-400">
+                Vitrine im Profil bearbeiten →
+              </Link>
+            </p>
+          )}
+          {profilePage ? (
+            <div className="mt-3 flex flex-wrap items-end gap-x-8 gap-y-3">
+              {(['doppelkopf', 'blackjack'] as GameKey[]).map((g) => (
+                <Link key={g} to={g === 'blackjack' ? '/blackjack/erfolge' : '/erfolge'} className="group">
+                  <div className="tag text-[10px] text-white/45">Erfolgspunkte {g === 'blackjack' ? 'Blackjack' : 'Doppelkopf'}</div>
+                  <div className="display text-5xl text-gold-300 tabular-nums group-hover:text-gold-400">{achievementPoints(mineEarned.keys(), g)}</div>
+                  <div className="tag text-[10px] text-white/40">
+                    {achievementsOf(g).filter((a) => mineEarned.has(a.key)).length}/{achievementsOf(g).length} Erfolge →
+                  </div>
+                </Link>
+              ))}
+            </div>
+          ) : (
           <div className="mt-3 flex flex-wrap items-end gap-x-8 gap-y-3">
             <div>
               <div className="tag text-[10px] text-white/45">Erfolgspunkte</div>
@@ -252,12 +275,13 @@ export function AchievementsContent({ game = 'doppelkopf' }: { game?: GameKey })
               })}
             </ul>
           </div>
+          )}
         </div>
       </header>
 
       {/* Reiter */}
-      <nav className="mt-8 flex gap-1 border-b border-white/[0.08]" role="tablist">
-        {(['erfolge', 'vitrine', 'shop', ...(isAdmin ? (['verleihen'] as const) : [])] as Tab[]).map((t) => (
+      <nav className={`mt-8 flex gap-1 border-b border-white/[0.08] ${profilePage ? 'hidden' : ''}`} role="tablist">
+        {(['erfolge', 'shop', ...(isAdmin ? (['verleihen'] as const) : [])] as Tab[]).map((t) => (
           <button
             key={t}
             role="tab"
@@ -267,11 +291,9 @@ export function AchievementsContent({ game = 'doppelkopf' }: { game?: GameKey })
           >
             {t === 'erfolge'
               ? `Erfolge ${ACHIEVEMENTS.filter((a) => mineEarned.has(a.key)).length}/${ACHIEVEMENTS.length}`
-              : t === 'vitrine'
-                ? 'Vitrine'
-                : t === 'shop'
-                  ? 'Titel-Shop'
-                  : 'Verleihen'}
+              : t === 'shop'
+                ? 'Titel-Shop'
+                : 'Verleihen'}
           </button>
         ))}
       </nav>
@@ -380,7 +402,7 @@ export function AchievementsContent({ game = 'doppelkopf' }: { game?: GameKey })
         <div className="grid gap-8 pt-6 lg:grid-cols-2">
           <section>
             <h2 className="mb-2 flex items-center justify-between text-sm font-medium">
-              Badges (bis zu 3)
+              Vitrine · Abzeichen aus allen Spielen (bis zu 3)
               <Switch label="anzeigen" checked={look.showBadges} onChange={(v) => void save({ showBadges: v })} />
             </h2>
             {mineEarned.size === 0 ? (
@@ -648,6 +670,18 @@ function Switch({ label, checked, onChange }: { label: string; checked: boolean;
       {label}
       <input type="checkbox" className="accent-gold-400" checked={checked} onChange={(e) => onChange(e.target.checked)} />
     </label>
+  );
+}
+
+/** Spielübergreifendes Profil: Vitrine, Rahmen, Avatar und Freischaltungen */
+export function ProfilePage() {
+  return (
+    <div className="felt min-h-full">
+      <TopBar />
+      <main className="mx-auto max-w-5xl px-4 pt-4 pb-20">
+        <AchievementsContent profilePage />
+      </main>
+    </div>
   );
 }
 

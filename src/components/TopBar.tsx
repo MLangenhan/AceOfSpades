@@ -47,7 +47,7 @@ export function TopBar({ children, game = 'doppelkopf' }: { children?: ReactNode
       <button className="btn-ghost p-2" onClick={() => setSettingsOpen(true)} aria-label="Einstellungen" title="Einstellungen" data-tour="settings">
         <Settings className="h-5 w-5" />
       </button>
-      <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} scope={pathname === '/profil' ? 'all' : game} />
       <StatsDialog open={statsOpen} onClose={() => setStatsOpen(false)} />
       <StatsDialog open={achievementsOpen} onClose={() => setAchievementsOpen(false)} view="achievements" />
       {session ? (
@@ -83,7 +83,9 @@ export function TopBar({ children, game = 'doppelkopf' }: { children?: ReactNode
               </Link>
             </>
           )}
-          <span className="tag hidden px-2 text-[11px] text-white/45 md:inline">{profile?.display_name}</span>
+          <Link to="/profil" className="tag hidden px-2 text-[11px] text-white/45 transition-colors hover:text-white md:inline" title="Profil und Vitrine">
+            {profile?.display_name}
+          </Link>
           <button
             className="btn-ghost tag p-2 text-[11px] sm:px-3 sm:py-1.5"
             onClick={() => supabase.auth.signOut()}

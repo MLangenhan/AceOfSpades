@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { Settings } from 'lucide-react';
+import { GlobalStatsOverlay, statsTicker, useGlobalStats } from '../components/GlobalStats';
+import { SettingsDialog } from '../components/SettingsDialog';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
@@ -48,6 +51,9 @@ export function StartPage() {
   const [hover, setHover] = useState<number | null>(null);
   const navigate = useNavigate();
   const { session, profile } = useAuth();
+  const stats = useGlobalStats();
+  const [statsOpen, setStatsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   // Browser-Tab: auf der Spielauswahl heißt die Seite wie die Sammlung, sonst wie das Spiel
   useEffect(() => {
     const prev = document.title;
@@ -453,9 +459,17 @@ export function StartPage() {
         className="tag absolute top-0 right-0 z-30 flex h-[5.5vh] min-h-9 items-center gap-4 px-5 text-[11px] tracking-[0.3em] text-white/70 [text-shadow:0_1px_6px_rgba(0,0,0,.9)]"
         style={{ animation: 'fadeIn 0.8s ease-out 1.3s both' }}
       >
+        <button className="transition-colors hover:text-white" onClick={() => setStatsOpen(true)}>
+          ZAHLEN
+        </button>
+        <button className="transition-colors hover:text-white" onClick={() => setSettingsOpen(true)} aria-label="Einstellungen" title="Einstellungen">
+          <Settings className="size-4" />
+        </button>
         {session ? (
           <>
-            <span className="hidden sm:inline">{profile?.display_name?.toUpperCase()}</span>
+            <Link to="/profil" className="hidden transition-colors hover:text-white sm:inline" title="Profil und Vitrine">
+              {profile?.display_name?.toUpperCase()}
+            </Link>
             <button className="transition-colors hover:text-white" onClick={() => supabase.auth.signOut()}>
               ABMELDEN
             </button>
@@ -466,7 +480,29 @@ export function StartPage() {
           </Link>
         )}
       </div>
+      {/* Laufband mit globalen Zahlen im unteren Kinobalken */}
+      {stats && !portrait && opening === null && (
+        <button
+          onClick={() => setStatsOpen(true)}
+          className="tag absolute inset-x-0 bottom-0 z-30 flex h-[5.5vh] min-h-8 items-center overflow-hidden text-[10px] tracking-[0.3em] text-white/45 transition-colors hover:text-white/80"
+          style={{ animation: 'fadeIn 0.8s ease-out 1.6s both' }}
+          aria-label="Globale Statistik öffnen"
+        >
+          <span className="flex shrink-0 animate-[ticker_60s_linear_infinite] gap-12 whitespace-nowrap pr-12">
+            {[0, 1].map((k) => (
+              <span key={k} className="flex gap-12" aria-hidden={k === 1}>
+                {statsTicker(stats).map((t) => (
+                  <span key={t}>{t.toUpperCase()}</span>
+                ))}
+              </span>
+            ))}
+          </span>
+        </button>
+      )}
+      <GlobalStatsOverlay open={statsOpen} onClose={() => setStatsOpen(false)} data={stats} />
+      <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} scope="all" />
       <style>{`
+        @keyframes ticker { from { transform: translateX(0) } to { transform: translateX(-50%) } }
         @keyframes cutIn { from { opacity: 0; transform: translateY(6%) } to { opacity: 1; transform: none } }
         @keyframes push { from { transform: scale(1) } to { transform: scale(1.035) translate(-0.4%, 0.3%) } }
         @keyframes barTop { from { height: 50vh } to { height: 5.5vh } }

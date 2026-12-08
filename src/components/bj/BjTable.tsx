@@ -481,8 +481,9 @@ export function BjTable({
               {seatTile(c.uid)}
             </div>
           ))}
-        {md && solo && (
-          <div className="absolute right-3 bottom-3 z-20" style={{ width: seatW }}>
+        {/* Die Bank sitzt oben links, solange die Ecke frei ist (nicht im Duell, dort ist ein Spieler die Bank) */}
+        {md && state.settings.mode !== 'duel' && !corners.some((c) => c.corner === 'tl') && (
+          <div className="absolute top-3 left-3 z-20" style={{ width: seatW }}>
             {bankTile}
           </div>
         )}
