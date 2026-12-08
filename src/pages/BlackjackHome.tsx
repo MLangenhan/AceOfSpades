@@ -262,7 +262,7 @@ export function BlackjackHome() {
   );
 }
 
-export function Leaderboard({ rows, me }: { rows: LeaderRow[]; me: string }) {
+export function Leaderboard({ rows, me, onPick, selected }: { rows: LeaderRow[]; me: string; onPick?: (uid: string) => void; selected?: string }) {
   return (
     <table className="w-full text-sm tabular-nums">
       <thead>
@@ -277,7 +277,12 @@ export function Leaderboard({ rows, me }: { rows: LeaderRow[]; me: string }) {
       </thead>
       <tbody>
         {rows.map((r, i) => (
-          <tr key={r.user_id} className={`border-b border-white/5 ${r.user_id === me ? 'text-gold-300' : ''}`}>
+          <tr
+            key={r.user_id}
+            onClick={onPick ? () => onPick(r.user_id) : undefined}
+            title={onPick ? 'Statistik ansehen' : undefined}
+            className={`border-b border-white/5 ${r.user_id === me ? 'text-gold-300' : ''} ${onPick ? 'cursor-pointer transition-colors hover:bg-white/[0.04]' : ''} ${selected === r.user_id ? 'bg-white/[0.06]' : ''}`}
+          >
             <td className="py-2 text-white/45">{i + 1}</td>
             <td className="truncate py-2">{r.display_name}</td>
             <td className={`px-2 py-2 text-right font-semibold ${r.net > 0 ? 'text-gold-300' : r.net < 0 ? 'text-kontra' : ''}`}>

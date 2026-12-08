@@ -91,20 +91,43 @@ export function BlackjackStatsPage() {
   const [finals, setFinals] = useState<FinalRow[]>([]);
   const [leaders, setLeaders] = useState<LeaderRow[] | null>(null);
   const [ruleset, setRuleset] = useState<RuleSet | 'all'>('all');
+  // Wessen Statistik: man selbst oder jemand aus der Rangliste
+  const [who, setWho] = useState('');
+  const target = who || me;
+  const pick = (uid: string) => {
+    setWho(uid === me ? '' : uid);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   useEffect(() => {
     if (!me) return;
+    void supabase
+      .from('bj_leaderboard')
+      .select('*')
+      .order('net', { ascending: false })
+      .limit(200)
+      .then(({ data }) => setLeaders((data ?? []) as LeaderRow[]));
+  }, [me]);
+
+  useEffect(() => {
+    if (!target) return;
+    let live = true;
+    setRows(null);
     (async () => {
-      const [{ data: r }, { data: f }, { data: l }] = await Promise.all([
-        supabase.from('bj_results').select('*').eq('user_id', me).order('created_at', { ascending: false }).limit(5000),
-        supabase.from('bj_finals').select('*').eq('user_id', me),
-        supabase.from('bj_leaderboard').select('*').order('net', { ascending: false }).limit(25),
+      const [{ data: r }, { data: f }] = await Promise.all([
+        supabase.from('bj_results').select('*').eq('user_id', target).order('created_at', { ascending: false }).limit(5000),
+        supabase.from('bj_finals').select('*').eq('user_id', target),
       ]);
+      if (!live) return;
       setRows((r ?? []) as BjResultRow[]);
       setFinals((f ?? []) as FinalRow[]);
-      setLeaders((l ?? []) as LeaderRow[]);
     })();
-  }, [me]);
+    return () => {
+      live = false;
+    };
+  }, [target]);
+  const targetName = target === me ? 'Du' : (leaders?.find((l) => l.user_id === target)?.display_name ?? '…');
+  const players = (leaders ?? []).slice().sort((x, y) => (x.user_id === me ? -1 : y.user_id === me ? 1 : x.display_name.localeCompare(y.display_name)));
 
   const filtered = useMemo(() => (rows ?? []).filter((r) => ruleset === 'all' || r.ruleset === ruleset), [rows, ruleset]);
   const a = useMemo(() => analyse(filtered), [filtered]);
@@ -122,7 +145,9 @@ export function BlackjackStatsPage() {
       <main className="mx-auto max-w-5xl px-4 pt-4 pb-20">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="display text-5xl uppercase">Statistik</h1>
+            <h1 className="display text-5xl uppercase">
+              Statistik{target !== me && <span className="text-gold-300"> · {targetName}</span>}
+            </h1>
             <p className="tag mt-1 text-[11px] text-white/45">Nur Online-Runden · lokale Übungsrunden zählen nicht</p>
           </div>
           <div className="flex gap-1 rounded-lg bg-black/25 p-0.5" role="radiogroup" aria-label="Regelsatz">
@@ -140,11 +165,30 @@ export function BlackjackStatsPage() {
           </div>
         </div>
 
+        {/* Spieler wählen: alle, die schon online Blackjack gespielt haben */}
+        {players.length > 1 && (
+          <div className="-mt-2 mb-6 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Spieler">
+            {players.map((p) => (
+              <button
+                key={p.user_id}
+                role="radio"
+                aria-checked={p.user_id === target}
+                onClick={() => pick(p.user_id)}
+                className={`rounded-full px-3 py-1 text-xs transition ${
+                  p.user_id === target ? 'bg-gold-400/20 text-gold-100 ring-1 ring-gold-400/60' : 'bg-white/[0.05] text-white/60 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                {p.user_id === me ? 'Du' : p.display_name}
+              </button>
+            ))}
+          </div>
+        )}
+
         {rows === null ? (
           <p className="tag text-[11px] text-white/40">Lädt …</p>
         ) : a.rounds === 0 && a.bankerRounds === 0 ? (
           <p className="py-10 text-white/55">
-            Noch keine Online-Runden{ruleset !== 'all' ? ` im Regelsatz ${RULESET_LABEL[ruleset]}` : ''}.{' '}
+            {target === me ? 'Noch keine Online-Runden' : `${targetName} hat noch keine Online-Runden`}{ruleset !== 'all' ? ` im Regelsatz ${RULESET_LABEL[ruleset]}` : ''}.{' '}
             <Link to="/blackjack" className={arrowLink}>
               Tisch eröffnen →
             </Link>
@@ -250,7 +294,7 @@ export function BlackjackStatsPage() {
           ) : leaders.length === 0 ? (
             <p className="text-white/50">Noch niemand hat online gespielt.</p>
           ) : (
-            <Leaderboard rows={leaders} me={me} />
+            <Leaderboard rows={leaders.slice(0, 25)} me={me} onPick={pick} selected={target} />
           )}
         </section>
       </main>
