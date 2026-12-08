@@ -10,12 +10,13 @@ import { FilmGrain } from './lab/FakeFilm';
 // vom Motiv auf, beim Start „belichtet“ das Bild über, beim Klick blitzt es weiß ab.
 // Alles prozedural – keine Bilder, keine Videos.
 
-const B = [0, 25, 50, 75, 100];
+// Feldgrenzen in %: das erste Feld ist etwas breiter, weil es unten am stärksten angeschnitten wird
+const B = [0, 27, 52, 76, 100];
 const S = 4; // Schräge der Felder in %
 
 /** Mitte eines Feldes oben/unten (0..1), Feld 0 ist links angeschnitten */
 function panelAxis(i: number) {
-  const mid = i === 0 ? 12 : (B[i] + B[i + 1]) / 2;
+  const mid = i === 0 ? 13.5 : (B[i] + B[i + 1]) / 2;
   return { top: (mid + S) / 100, bot: (mid - S) / 100 };
 }
 
@@ -347,7 +348,7 @@ export function StartPage() {
             const on = lit === i;
             const dim = lit !== null && !on;
             const open = opening === i;
-            const mid = i === 0 ? 13 : (B[i] + B[i + 1]) / 2;
+            const mid = i === 0 ? 14 : (B[i] + B[i + 1]) / 2;
             return (
               <button
                 key={m.key}
@@ -393,7 +394,7 @@ export function StartPage() {
                   style={{
                     ...(portrait
                       ? { left: '66%', top: `${mid - 1}%`, transform: 'translate(-50%, -50%)' }
-                      : { left: `${i === 0 ? 11 : mid - 3}%`, transform: 'translateX(-50%)' }),
+                      : { left: `${i === 0 ? 13.5 : mid - 3}%`, transform: 'translateX(-50%)' }),
                     color: c.fg,
                     opacity: open ? 0 : 1,
                     transition: 'opacity .35s',
@@ -404,7 +405,7 @@ export function StartPage() {
                     style={{
                       fontFamily: '"Big Shoulders Display", sans-serif',
                       fontWeight: 800,
-                      fontSize: portrait ? 'clamp(1.9rem,10vw,3.4rem)' : 'clamp(2rem,4vw,4.6rem)',
+                      fontSize: portrait ? 'clamp(1.9rem,10vw,3.4rem)' : 'clamp(2rem,3.7vw,4.4rem)',
                       textTransform: 'uppercase',
                       transform: on ? 'scale(1.08) rotate(-2deg)' : 'none',
                       filter: `drop-shadow(2px ${on ? 10 : 4}px ${on ? 8 : 3}px rgba(0,0,0,.45))`,
@@ -434,13 +435,14 @@ export function StartPage() {
       <FilmGrain opacity={0.16} />
 
       {/* Kinobalken */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[5.5vh] bg-black animate-[barTop_1.6s_cubic-bezier(.7,0,.2,1)_both] transition-[height] duration-500" style={opening !== null || portrait ? { animation: 'none', height: 0 } : undefined} />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[5.5vh] bg-black animate-[barBot_1.6s_cubic-bezier(.7,0,.2,1)_both] transition-[height] duration-500" style={opening !== null || portrait ? { animation: 'none', height: 0 } : undefined} />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[5.5vh] bg-black animate-[barTop_1.6s_cubic-bezier(.7,0,.2,1)_both] transition-[height] duration-500" style={opening !== null ? { animation: 'none', height: 0 } : portrait ? { animation: 'barOpen 1.6s cubic-bezier(.7,0,.2,1) both' } : undefined} />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[5.5vh] bg-black animate-[barBot_1.6s_cubic-bezier(.7,0,.2,1)_both] transition-[height] duration-500" style={opening !== null ? { animation: 'none', height: 0 } : portrait ? { animation: 'barOpen 1.6s cubic-bezier(.7,0,.2,1) both' } : undefined} />
       <style>{`
         @keyframes cutIn { from { opacity: 0; transform: translateY(6%) } to { opacity: 1; transform: none } }
         @keyframes push { from { transform: scale(1) } to { transform: scale(1.035) translate(-0.4%, 0.3%) } }
         @keyframes barTop { from { height: 50vh } to { height: 5.5vh } }
         @keyframes barBot { from { height: 50vh } to { height: 5.5vh } }
+        @keyframes barOpen { from { height: 50vh } to { height: 0 } }
         @keyframes bob { 0%, 100% { transform: translateY(0) rotate(0deg) } 50% { transform: translateY(-7px) rotate(-1.2deg) } }
       `}</style>
     </div>
