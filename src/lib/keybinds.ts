@@ -3,7 +3,7 @@ import { getPrefs, setPref, usePrefs } from './prefs';
 // Anpassbare Tastenbelegung. Gespeichert werden KeyboardEvent.code-Werte (unabhängig vom Tastaturlayout),
 // pro Aktion bis zu zwei Tasten. Controller-Eingaben (gamepad.ts) gelten immer mit der Standardbelegung.
 
-export type BindGroup = 'doppelkopf' | 'blackjack' | 'beide';
+export type BindGroup = 'doppelkopf' | 'blackjack' | 'poker' | 'beide';
 
 export const BINDINGS = {
   'dk.left': { group: 'doppelkopf', label: 'Karte links wählen', def: ['ArrowLeft'] },
@@ -19,6 +19,10 @@ export const BINDINGS = {
   'bj.split': { group: 'blackjack', label: 'Teilen', def: ['KeyT'] },
   'bj.surrender': { group: 'blackjack', label: 'Aufgeben', def: ['KeyA'] },
   'bj.bet': { group: 'blackjack', label: 'Einsatz setzen bzw. austeilen', def: ['Enter'] },
+  'pk.fold': { group: 'poker', label: 'Aussteigen (Fold)', def: ['KeyF'] },
+  'pk.call': { group: 'poker', label: 'Schieben bzw. Mitgehen', def: ['KeyC', 'Space'] },
+  'pk.raise': { group: 'poker', label: 'Setzen bzw. Erhöhen', def: ['KeyR', 'Enter'] },
+  'pk.allin': { group: 'poker', label: 'All-in (Erhöhungsbetrag auf alles)', def: ['KeyA'] },
   'react.1': { group: 'beide', label: 'Reaktion: Applaus', def: ['Digit1'] },
   'react.2': { group: 'beide', label: 'Reaktion: Autsch', def: ['Digit2'] },
   'react.3': { group: 'beide', label: 'Reaktion: Glück gehabt', def: ['Digit3'] },

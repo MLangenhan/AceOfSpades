@@ -11,6 +11,7 @@ import { StatsDialog } from './StatsDialog';
 const GAMES = {
   doppelkopf: { to: '/doppelkopf', label: 'Doppelkopf' },
   blackjack: { to: '/blackjack', label: 'Blackjack' },
+  poker: { to: '/poker', label: 'Poker' },
 } as const;
 
 export function TopBar({ children, game = 'doppelkopf' }: { children?: ReactNode; game?: keyof typeof GAMES }) {
@@ -53,12 +54,12 @@ export function TopBar({ children, game = 'doppelkopf' }: { children?: ReactNode
       <StatsDialog open={achievementsOpen} onClose={() => setAchievementsOpen(false)} view="achievements" />
       {session ? (
         <nav className="flex shrink-0 items-center gap-1" data-tour="nav">
-          {game === 'blackjack' ? (
+          {game !== 'doppelkopf' ? (
             <>
-              <Link to="/blackjack/statistik" className={statsClass} aria-label="Statistik">
+              <Link to={`/${game}/statistik`} className={statsClass} aria-label="Statistik">
                 {statsLabel}
               </Link>
-              <Link to="/blackjack/erfolge" className={statsClass} aria-label="Erfolge">
+              <Link to={`/${game}/erfolge`} className={statsClass} aria-label="Erfolge">
                 <Trophy className="size-5 sm:hidden" />
                 <span className="hidden sm:inline">Erfolge</span>
               </Link>

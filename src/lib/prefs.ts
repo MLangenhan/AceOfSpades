@@ -74,6 +74,8 @@ export interface Prefs {
   bjTrainer: boolean;
   /** Blackjack: Trainer begründet den Zug mit Wahrscheinlichkeiten und Erwartungswerten */
   bjExplain: boolean;
+  /** Poker: Trainer zeigt Handstärke, Gewinnchance, Pot Odds und eine Empfehlung */
+  pkTrainer: boolean;
 }
 
 const ALL_FX = Object.keys(FX_LABELS) as FxKey[];
@@ -104,6 +106,7 @@ const DEFAULTS: Prefs = {
   camera: true,
   bjTrainer: false,
   bjExplain: false,
+  pkTrainer: true,
 };
 const KEY = 'doko:prefs';
 
