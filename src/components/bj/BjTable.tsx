@@ -43,6 +43,7 @@ export interface BjPlayer {
   title?: string | null;
   badges?: string[];
   frame?: string | null;
+  crown?: string[] | null;
   avatar?: string | null;
   avatarColor?: string | null;
   profileId?: string | null;
@@ -271,6 +272,7 @@ export function BjTable({
         title={p?.title}
         badges={p?.badges}
         frame={(p?.frame ?? null) as never}
+        crown={p?.crown}
         avatar={p?.avatar}
         avatarColor={p?.avatarColor}
         profileId={compact ? null : p?.profileId}

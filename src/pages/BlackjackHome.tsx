@@ -3,6 +3,7 @@ import { ArrowRight, Crown, Landmark, Swords, User, Users } from 'lucide-react';
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { KinoHero } from '../components/KinoHero';
+import { SeasonBoard } from '../components/SeasonBoard';
 import { arrowLink, SectionLabel } from '../components/SectionLabel';
 import { useToast } from '../components/Toast';
 import { TopBar } from '../components/TopBar';
@@ -47,6 +48,7 @@ export function BlackjackHome() {
   const [rounds, setRounds] = useState(15);
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState('');
+  const [board, setBoard] = useState<'season' | 'allzeit'>('season');
   const [leaders, setLeaders] = useState<LeaderRow[] | null>(null);
   const [recent, setRecent] = useState<TableRow[] | null>(null);
 
@@ -236,9 +238,24 @@ export function BlackjackHome() {
               </span>
             }
           >
-            Rangliste · Meiste Chips gewonnen
+            Rangliste
           </SectionLabel>
-          {!session ? (
+          <div className="mb-5 inline-flex gap-1 rounded-lg bg-black/25 p-0.5" role="tablist" aria-label="Rangliste">
+            {(['season', 'allzeit'] as const).map((k) => (
+              <button
+                key={k}
+                role="tab"
+                aria-selected={board === k}
+                onClick={() => setBoard(k)}
+                className={`tag rounded-md px-2.5 py-1 text-[10px] ${board === k ? 'bg-white/15 text-white' : 'text-white/50 hover:text-white'}`}
+              >
+                {k === 'season' ? 'Season' : 'Allzeit · meiste Chips'}
+              </button>
+            ))}
+          </div>
+          {board === 'season' ? (
+            <SeasonBoard game="blackjack" me={session?.user.id ?? null} />
+          ) : !session ? (
             <p className="text-white/50">Die Rangliste sehen angemeldete Spieler.</p>
           ) : leaders === null ? (
             <p className="tag text-[11px] text-white/40">Lädt …</p>

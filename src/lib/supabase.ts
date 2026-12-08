@@ -41,6 +41,8 @@ export interface Member {
   frame?: FrameKey | null;
   avatar?: string | null;
   avatar_color?: string | null;
+  /** Krone: Champion der letzten Season in diesen Spielen */
+  crown?: string[] | null;
   /** Sitzt auf dem Zuschauerplatz: spielt nicht mit, sieht alle Karten */
   spectator?: boolean;
 }
@@ -56,6 +58,7 @@ export function displayOf(
         frame?: string | null;
         avatar?: string | null;
         avatar_color?: string | null;
+        crown?: string[] | null;
       }
     | null
     | undefined,
@@ -66,11 +69,12 @@ export function displayOf(
     frame: (p?.frame ?? null) as FrameKey | null,
     avatar: p?.avatar ?? null,
     avatar_color: p?.avatar_color ?? null,
+    crown: p?.crown ?? null,
   };
 }
 
 /** Profilfelder, die fürs Namensschild gebraucht werden */
-export const NAMETAG_COLS = 'showcase, title, show_badges, show_title, frame, avatar, avatar_color';
+export const NAMETAG_COLS = 'showcase, title, show_badges, show_title, frame, avatar, avatar_color, crown';
 
 export interface GameRow {
   id: string;

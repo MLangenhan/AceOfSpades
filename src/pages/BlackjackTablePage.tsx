@@ -69,6 +69,7 @@ export function BlackjackTablePage() {
         title: x.title,
         badges: x.showcase,
         frame: x.frame,
+        crown: x.crown,
         avatar: x.avatar,
         avatarColor: x.avatar_color,
         profileId: x.user_id,

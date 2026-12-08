@@ -166,6 +166,7 @@ export function Lobby({
                               title={m.title}
                               badges={m.showcase}
                               frame={m.frame}
+                              crown={m.crown}
                               before={<span className={`size-1.5 shrink-0 rounded-full ${isOnline ? 'bg-emerald-400' : 'bg-white/30'}`} />}
                             />
                           </ProfileCard>

@@ -9,6 +9,7 @@ import { arrowLink, SectionLabel } from '../components/SectionLabel';
 import { useToast } from '../components/Toast';
 import { TopBar } from '../components/TopBar';
 import { useAuth } from '../lib/auth';
+import { SeasonBoard } from '../components/SeasonBoard';
 import { useFx } from '../lib/prefs';
 import { api, supabase, type TableRow } from '../lib/supabase';
 
@@ -203,6 +204,12 @@ export function HomePage() {
               ))}
             </ul>
           )}
+        </section>
+
+        {/* ---------- Season ---------- */}
+        <section className="border-t border-white/[0.08] py-10">
+          <SectionLabel n="04">Season-Rangliste</SectionLabel>
+          <SeasonBoard game="doppelkopf" me={session?.user.id ?? null} />
         </section>
       </main>
     </div>

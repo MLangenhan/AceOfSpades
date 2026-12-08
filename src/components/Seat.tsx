@@ -46,6 +46,7 @@ export function Seat({
   title,
   badges,
   frame,
+  crown,
   avatar,
   avatarColor,
   profileId,
@@ -81,6 +82,7 @@ export function Seat({
   title?: string | null;
   badges?: string[];
   frame?: FrameKey | null;
+  crown?: string[] | null;
   avatar?: string | null;
   avatarColor?: string | null;
   /** Konto-ID für die Profilkarte (nicht für Bots) */
@@ -129,6 +131,7 @@ export function Seat({
                   title={title}
                   badges={badges}
                   frame={frame}
+                  crown={crown}
                   before={online === false ? <span className="size-1.5 shrink-0 rounded-full bg-white/30" title="Nicht verbunden" /> : undefined}
                   after={party ? <PartyBadge party={party} small /> : undefined}
                 />
@@ -174,6 +177,7 @@ export function Seat({
                   title={title}
                   badges={badges}
                   frame={frame}
+                  crown={crown}
                   before={online === false ? <span className="size-1.5 shrink-0 rounded-full bg-white/30" title="Nicht verbunden" /> : undefined}
                   after={party && !compact ? <PartyBadge party={party} small /> : undefined}
                 />

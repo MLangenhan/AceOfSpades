@@ -70,6 +70,7 @@ export function BlackjackLocalPage() {
       title: look?.title,
       badges: look?.showcase,
       frame: look?.frame,
+      crown: look?.crown,
       avatar: look?.avatar,
       avatarColor: look?.avatar_color,
     };

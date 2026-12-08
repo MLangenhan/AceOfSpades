@@ -1,11 +1,14 @@
 import type { Rarity } from '@engine';
+import type { CSSProperties } from 'react';
 import { Bird, Cat, Club, Crown, Diamond, Ghost, Heart, type LucideIcon, Rabbit, Rocket, Skull, Spade, Star } from 'lucide-react';
 
 // Anpassungen fürs Namensschild. Rahmen sind an Erfolge gekoppelt (erster Erfolg der Stufe), Avatare frei.
 
-export type FrameKey = 'bronze' | 'silver' | 'gold' | 'holo' | 'crystal';
+export type BaseFrameKey = 'bronze' | 'silver' | 'gold' | 'holo' | 'crystal';
+/** Dazu kommen Season-Rahmen „season:N“ für Platz 1–3 einer Season – jede Season mit eigener Farbe */
+export type FrameKey = BaseFrameKey | `season:${number}`;
 
-export const FRAMES: { key: FrameKey; name: string; rarity: Rarity }[] = [
+export const FRAMES: { key: BaseFrameKey; name: string; rarity: Rarity }[] = [
   { key: 'bronze', name: 'Bronze', rarity: 'common' },
   { key: 'silver', name: 'Silber', rarity: 'rare' },
   { key: 'gold', name: 'Gold', rarity: 'epic' },
@@ -14,13 +17,39 @@ export const FRAMES: { key: FrameKey; name: string; rarity: Rarity }[] = [
 ];
 
 /** Rand des Namensschilds je Rahmen (als Hintergrund hinter 1,5 px Innenabstand) */
-export const FRAME_STYLE: Record<FrameKey, string> = {
+export const FRAME_STYLE: Record<BaseFrameKey, string> = {
   bronze: 'bg-gradient-to-br from-amber-400 via-amber-700 to-amber-900',
   silver: 'bg-gradient-to-br from-white via-slate-300 to-slate-500',
   gold: 'bg-gradient-to-br from-yellow-200 via-yellow-500 to-amber-700 shadow-[0_0_10px_rgba(250,204,21,0.45)]',
   holo: 'frame-holo shadow-[0_0_14px_rgba(125,211,252,0.6)]',
   crystal: 'bg-gradient-to-br from-fuchsia-300 via-purple-600 to-indigo-950 shadow-[0_0_16px_rgba(168,85,247,0.7)]',
 };
+
+/** Farbton einer Season (gleich wie ihr Abzeichen) */
+export const seasonHue = (n: number) => (n * 67 + 20) % 360;
+
+export const seasonOfFrame = (frame: string | null | undefined): number | null => {
+  const m = frame ? /^season:(\d+)$/.exec(frame) : null;
+  return m ? Number(m[1]) : null;
+};
+
+/** Klasse und Stil des Rahmens; null = ohne Rahmen */
+export function frameLook(frame: string | null | undefined): { className: string; style?: CSSProperties } | null {
+  if (!frame) return null;
+  const n = seasonOfFrame(frame);
+  if (n !== null) {
+    const h = seasonHue(n);
+    return {
+      className: 'frame-season',
+      style: {
+        backgroundImage: `linear-gradient(110deg, hsl(${h} 95% 75%), hsl(${(h + 45) % 360} 85% 52%), hsl(${h} 100% 88%), hsl(${(h + 320) % 360} 80% 42%), hsl(${h} 95% 75%))`,
+        boxShadow: `0 0 14px hsl(${h} 90% 60% / 0.65)`,
+      },
+    };
+  }
+  const c = FRAME_STYLE[frame as BaseFrameKey];
+  return c ? { className: c } : null;
+}
 
 export const AVATARS: Record<string, LucideIcon> = {
   cat: Cat,

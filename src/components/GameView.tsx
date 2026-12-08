@@ -832,6 +832,7 @@ export function GameView({
         title={isBotSeat(uid) ? botLook(uid)?.title : members.find((m) => m.user_id === uid)?.title}
         badges={isBotSeat(uid) ? botLook(uid)?.badges : members.find((m) => m.user_id === uid)?.showcase}
         frame={members.find((m) => m.user_id === uid)?.frame}
+        crown={members.find((m) => m.user_id === uid)?.crown}
         avatar={members.find((m) => m.user_id === uid)?.avatar}
         avatarColor={members.find((m) => m.user_id === uid)?.avatar_color}
         profileId={isBotSeat(uid) || uid === 'me' || compact ? null : uid}

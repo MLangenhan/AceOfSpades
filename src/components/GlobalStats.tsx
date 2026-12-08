@@ -8,6 +8,7 @@ export interface GlobalStatsData {
   players: number;
   tables: number;
   achievements: number;
+  season?: { id: number; ends_at: string } | null;
   doppelkopf: {
     games: number;
     players: number;
@@ -47,6 +48,7 @@ export function useGlobalStats() {
 /** Laufband für den unteren Kinobalken */
 export function statsTicker(d: GlobalStatsData): string[] {
   const out = [
+    ...(d.season ? [`Season ${d.season.id} · noch ${Math.max(0, Math.ceil((new Date(d.season.ends_at).getTime() - Date.now()) / 86_400_000))} Tage`] : []),
     `${de(d.players)} Spieler`,
     `Doppelkopf ${de(d.doppelkopf.games)} Spiele`,
     `${de(d.doppelkopf.solos)} Soli`,
@@ -90,7 +92,9 @@ export function GlobalStatsOverlay({ open, onClose, data }: { open: boolean; onC
           >
             <div className="mb-10 flex items-start justify-between gap-4">
               <div>
-                <p className="tag text-[11px] tracking-[0.3em] text-white/45">ACE OF SPADES · ALLE SPIELER</p>
+                <p className="tag text-[11px] tracking-[0.3em] text-white/45">
+                  ACE OF SPADES · ALLE SPIELER{data?.season ? ` · SEASON ${data.season.id} LÄUFT BIS ${new Date(data.season.ends_at).toLocaleDateString('de-DE').toUpperCase()}` : ''}
+                </p>
                 <h2 id="global-title" className="display mt-2 text-6xl leading-none uppercase sm:text-8xl">
                   In Zahlen
                 </h2>

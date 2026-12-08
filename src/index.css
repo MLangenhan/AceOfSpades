@@ -186,8 +186,16 @@ html.gamepad :focus {
   background-size: 200% 100%;
   animation: frame-holo 4s linear infinite;
 }
+/* Season-Rahmen: Farbe je Season kommt als Inline-Stil, hier nur das Schimmern */
+@keyframes frame-season {
+  to { background-position: 300% 0; }
+}
+.frame-season {
+  background-size: 300% 100%;
+  animation: frame-season 6s linear infinite;
+}
 @media (prefers-reduced-motion: reduce) {
-  .frame-holo { animation: none; }
+  .frame-holo, .frame-season { animation: none; }
 }
 
 /* Gesperrte Medaille: dunkle, geprägte Silhouette statt einfach grau */

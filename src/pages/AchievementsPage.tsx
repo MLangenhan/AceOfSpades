@@ -26,8 +26,10 @@ import { useToast } from '../components/Toast';
 import { TopBar } from '../components/TopBar';
 import { VideoTile } from '../components/VideoTile';
 import { useAuth } from '../lib/auth';
-import { AVATAR_COLORS, AVATARS, CARD_BACKS, cardBackSvg, CONFETTI, EXTRA_REACTIONS, FELTS, type FrameKey, FRAME_STYLE, FRAMES, type Unlockable } from '../lib/cosmetics';
+import { AVATAR_COLORS, AVATARS, CARD_BACKS, cardBackSvg, CONFETTI, EXTRA_REACTIONS, FELTS, type FrameKey, FRAME_STYLE, frameLook, FRAMES, type Unlockable } from '../lib/cosmetics';
 import { usePrefs } from '../lib/prefs';
+import { type SeasonReward, seasonTitleKey, TIER_LABEL, UNIT, useMyRewards, useSeasons, useSeasonStandings } from '../lib/seasons';
+import { SeasonCoin } from '../components/SeasonBoard';
 import { errorMessage, supabase } from '../lib/supabase';
 
 interface Earned {
@@ -44,6 +46,7 @@ interface Look {
   frame: FrameKey | null;
   avatar: string | null;
   avatarColor: string | null;
+  crown?: string[] | null;
 }
 
 const ORDER: Rarity[] = ['mythic', 'legendary', 'epic', 'rare', 'common'];
@@ -108,7 +111,7 @@ export function AchievementsContent({ game = 'doppelkopf', profilePage = false }
           : supabase.from('player_stats').select('user_id', { count: 'exact', head: true }).gt('games', 0),
         supabase.from('game_results').select(RESULT_COLS).eq('user_id', me).order('created_at'),
         supabase.from('user_counters').select('value').eq('user_id', me).eq('key', 'fox').maybeSingle(),
-        supabase.from('profiles').select('id, display_name, showcase, title, show_badges, show_title, frame, avatar, avatar_color'),
+        supabase.from('profiles').select('id, display_name, showcase, title, show_badges, show_title, frame, avatar, avatar_color, crown'),
         supabase.from('user_titles').select('key').eq('user_id', me),
       ]);
       setAll((earned ?? []) as Earned[]);
@@ -125,6 +128,7 @@ export function AchievementsContent({ game = 'doppelkopf', profilePage = false }
           frame: (p.frame as FrameKey | null) ?? null,
           avatar: (p.avatar as string | null) ?? null,
           avatarColor: (p.avatar_color as string | null) ?? null,
+          crown: (p.crown as string[] | null) ?? null,
         });
       }
       if (game === 'blackjack') {
@@ -199,6 +203,8 @@ export function AchievementsContent({ game = 'doppelkopf', profilePage = false }
     .slice(0, 3);
 
   const shownTitle = peekTitle ?? (look.showTitle ? look.title : null);
+  const rewards = useMyRewards(profilePage ? me : null);
+  const seasonFrames = [...new Set((rewards ?? []).filter((r) => r.tier === 'champion' || r.tier === 'podium').map((r) => r.season))];
   const name = profile?.display_name ?? 'Du';
 
   return (
@@ -214,6 +220,7 @@ export function AchievementsContent({ game = 'doppelkopf', profilePage = false }
               title={shownTitle}
               badges={look.showBadges ? look.badges : []}
               frame={look.frame}
+              crown={look.crown}
             />
           </VideoTile>
         </div>
@@ -399,6 +406,7 @@ export function AchievementsContent({ game = 'doppelkopf', profilePage = false }
         </div>
       )}
 
+      {tab === 'vitrine' && profilePage && <SeasonHall me={me} look={look} save={save} />}
       {tab === 'vitrine' && (
         <div className="grid gap-8 pt-6 lg:grid-cols-2">
           <section>
@@ -437,6 +445,18 @@ export function AchievementsContent({ game = 'doppelkopf', profilePage = false }
                   Ohne
                 </button>
               </li>
+              {seasonFrames.map((n) => (
+                <li key={`s${n}`}>
+                  <button
+                    onClick={() => void save({ frame: `season:${n}` })}
+                    title={`Season-Rahmen S${n} – nur für das Podium dieser Season`}
+                    className={`rounded-lg p-[2px] ${frameLook(`season:${n}`)!.className} ${look.frame === `season:${n}` ? 'ring-2 ring-white' : ''}`}
+                    style={frameLook(`season:${n}`)!.style}
+                  >
+                    <span className="flex items-center gap-1.5 rounded-md bg-felt-950 px-3 py-1.5 text-xs">Season {n}</span>
+                  </button>
+                </li>
+              ))}
               {FRAMES.map((f) => {
                 const unlocked = rarityDone(f.rarity);
                 return (
@@ -661,6 +681,75 @@ function Picker({
           );
         })}
       </ul>
+    </div>
+  );
+}
+
+/** Profil: laufende Season je Spiel und die Ehrenhalle mit allen Season-Platzierungen */
+function SeasonHall({ me, look, save }: { me: string | null; look: Look; save: (next: Partial<Look>) => Promise<void> }) {
+  const { current } = useSeasons();
+  const rewards = useMyRewards(me);
+  return (
+    <section className="grid gap-6 pt-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+      <div>
+        <h2 className="mb-2 text-sm font-medium">{current ? `Season ${current.id} · läuft` : 'Season'}</h2>
+        <div className="grid grid-cols-2 gap-3">
+          {(['doppelkopf', 'blackjack'] as const).map((g) => (
+            <MySeasonTile key={g} game={g} season={current?.id ?? null} me={me} />
+          ))}
+        </div>
+      </div>
+      <div>
+        <h2 className="mb-2 text-sm font-medium">Ehrenhalle</h2>
+        {rewards === null ? (
+          <p className="tag text-[11px] text-white/40">Lädt …</p>
+        ) : rewards.length === 0 ? (
+          <p className="text-sm text-white/45">Noch keine Platzierung. Am Ende jeder Season gibt es Abzeichen, für das Podium einen eigenen Rahmen und für Platz 1 Titel und Krone.</p>
+        ) : (
+          <ul className="divide-y divide-white/[0.06] rounded-xl bg-white/[0.03] ring-1 ring-white/[0.06]">
+            {rewards.map((r: SeasonReward) => {
+              const titleKey = seasonTitleKey(r.game, r.season);
+              const wearing = look.title === titleKey;
+              return (
+                <li key={`${r.season}-${r.game}`} className="flex items-center gap-3 px-3 py-2.5">
+                  <SeasonCoin season={r.season} tier={r.tier} size={34} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">
+                      Season {r.season} · {r.game === 'blackjack' ? 'Blackjack' : 'Doppelkopf'}
+                    </span>
+                    <span className="tag block text-[10px] text-white/50">
+                      Platz {r.rank} · {TIER_LABEL[r.tier]} · {r.points > 0 ? '+' : ''}
+                      {r.points.toLocaleString('de-DE')} {UNIT[r.game].points}
+                    </span>
+                  </span>
+                  {r.tier === 'champion' && (
+                    <button
+                      className={`tag rounded-md px-2 py-1 text-[10px] ${wearing ? 'bg-gold-400/20 text-gold-200' : 'btn-ghost'}`}
+                      onClick={() => void save({ title: wearing ? null : titleKey, showTitle: true })}
+                    >
+                      {wearing ? 'Titel trägst du' : 'Titel tragen'}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function MySeasonTile({ game, season, me }: { game: 'doppelkopf' | 'blackjack'; season: number | null; me: string | null }) {
+  const rows = useSeasonStandings(game, season);
+  const mine = rows?.find((r) => r.user_id === me);
+  return (
+    <div className="rounded-xl bg-white/[0.03] p-3 ring-1 ring-white/[0.06]">
+      <div className="tag text-[10px] text-white/45">{game === 'blackjack' ? 'Blackjack' : 'Doppelkopf'}</div>
+      <div className="display mt-1 text-3xl tabular-nums">{rows === null ? '…' : mine?.rank ? `Platz ${mine.rank}` : '–'}</div>
+      <div className="text-xs text-white/50 tabular-nums">
+        {mine ? `${mine.points > 0 ? '+' : ''}${mine.points.toLocaleString('de-DE')} ${UNIT[game].points} · ${mine.played} ${UNIT[game].played}` : 'Noch nicht gespielt'}
+      </div>
     </div>
   );
 }
