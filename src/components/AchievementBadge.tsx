@@ -3,6 +3,7 @@ import { achievementDef, SPECIAL_ICONS, useSpecials } from '../lib/specials';
 import {
   Anchor,
   Award,
+  CircleHelp,
   Bird,
   CalendarDays,
   Church,
@@ -161,6 +162,25 @@ const LOOK: Record<string, [LucideIcon, number]> = {
   pk_zehnSiege: [Crown, 45],
   pk_royal: [Gem, 260],
   pk_siebenZwei: [Fish, 190],
+  qp_ersteFrage: [CircleHelp, 270],
+  qp_pot: [Coins, 48],
+  qp_besterTipp: [Target, 150],
+  qp_allin: [Zap, 15],
+  qp_runde: [Users, 200],
+  qp_bluff: [VenetianMask, 300],
+  qp_nahDran: [Crosshair, 170],
+  qp_sieg: [Trophy, 45],
+  qp_raeumer: [Bomb, 10],
+  qp_ohneHinweis: [EyeOff, 230],
+  qp_exakt: [Gem, 190],
+  qp_comeback: [Rocket, 280],
+  qp_serie: [Flame, 20],
+  qp_stammspieler: [Hourglass, 250],
+  qp_dreiSiege: [Medal, 50],
+  qp_grosseRunde: [Armchair, 330],
+  qp_zehnSiege: [Crown, 45],
+  qp_daneben: [Ghost, 0],
+  qp_orakel: [Sparkles, 280],
 };
 
 /** Form und Material je Seltenheit */

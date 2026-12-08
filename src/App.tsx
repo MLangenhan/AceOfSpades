@@ -34,6 +34,9 @@ import { PokerHome } from './pages/PokerHome';
 import { PokerLocalPage } from './pages/PokerLocalPage';
 import { PokerTablePage } from './pages/PokerTablePage';
 import { PokerStatsPage } from './pages/PokerStatsPage';
+import { QuizPokerHome } from './pages/QuizPokerHome';
+import { QuizPokerStatsPage } from './pages/QuizPokerStatsPage';
+import { QuizPokerTablePage } from './pages/QuizPokerTablePage';
 import { AchievementsPage } from './pages/AchievementsPage';
 import { ProfileDialogHost } from './lib/profileDialog';
 import { TablePage } from './pages/TablePage';
@@ -153,6 +156,31 @@ export function App() {
                 element={
                   <RequireAuth>
                     <AchievementsPage game="poker" />
+                  </RequireAuth>
+                }
+              />
+              <Route path="/quizpoker" element={<QuizPokerHome />} />
+              <Route
+                path="/qp/:code"
+                element={
+                  <RequireAuth>
+                    <QuizPokerTablePage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/quizpoker/statistik"
+                element={
+                  <RequireAuth>
+                    <QuizPokerStatsPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/quizpoker/erfolge"
+                element={
+                  <RequireAuth>
+                    <AchievementsPage game="quizpoker" />
                   </RequireAuth>
                 }
               />

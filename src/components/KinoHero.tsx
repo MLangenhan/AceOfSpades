@@ -70,7 +70,7 @@ export function KinoHero({
   topBar: ReactNode;
   children: ReactNode;
   /** Welches Spiel: Farbe und Motiv wie auf der Startseite */
-  mode?: 'doppelkopf' | 'blackjack' | 'poker';
+  mode?: 'doppelkopf' | 'blackjack' | 'poker' | 'quizpoker';
 }) {
   const c = PANEL[mode];
   // Zielhöhe in px, damit die Höhe vom vollen Bildschirm aus weich animiert

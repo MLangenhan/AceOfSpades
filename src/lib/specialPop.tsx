@@ -1,6 +1,7 @@
 import { ACHIEVEMENTS } from '@engine';
 import { BJ_ACHIEVEMENTS } from '@blackjack';
 import { PK_ACHIEVEMENTS } from '@poker';
+import { QP_ACHIEVEMENTS } from '@quizpoker';
 import { useCallback, useEffect, useState } from 'react';
 import { AchievementBanner } from '../components/AchievementBanner';
 import type { AchievementEvent } from './achievementFeed';
@@ -39,7 +40,7 @@ export function SpecialAchievementPop() {
     if (!uid) return;
     // Sonderabzeichen = alles, was nicht im normalen Erfolgs-Katalog steht
     // Season-Abzeichen zeigt die Season-Siegerehrung (SeasonRecap), Blackjack-Erfolge das Banner am Tisch
-    const catalog = new Set([...ACHIEVEMENTS, ...BJ_ACHIEVEMENTS, ...PK_ACHIEVEMENTS].map((a) => a.key));
+    const catalog = new Set([...ACHIEVEMENTS, ...BJ_ACHIEVEMENTS, ...PK_ACHIEVEMENTS, ...QP_ACHIEVEMENTS].map((a) => a.key));
     const isSeason = (k: string) => k.startsWith('season_');
     const enqueue = (keys: string[]) =>
       setQueue((q) => [...q, ...keys.filter((k) => !q.some((e) => e.key === k)).map((key) => ({ id: nextId++, userId: uid, key }))]);

@@ -30,7 +30,7 @@ export interface TableRow {
   /** Zuletzt an diesem Tisch gespielt (Sortierung der Tischlisten) */
   last_played_at?: string;
   /** Welches Spiel an diesem Tisch läuft */
-  game?: 'doppelkopf' | 'blackjack' | 'poker';
+  game?: 'doppelkopf' | 'blackjack' | 'poker' | 'quizpoker';
 }
 
 export interface Member {

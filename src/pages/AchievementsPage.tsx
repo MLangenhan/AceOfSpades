@@ -14,6 +14,7 @@ import {
 } from '@engine';
 import { BJ_COUNTER_KEYS } from '@blackjack';
 import { PK_COUNTER_KEYS } from '@poker';
+import { QP_COUNTER_KEYS } from '@quizpoker';
 import { Check, Lock, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
@@ -112,7 +113,9 @@ export function AchievementsContent({ game = 'doppelkopf', profilePage = false }
           ? supabase.from('bj_leaderboard').select('user_id', { count: 'exact', head: true })
           : game === 'poker'
             ? supabase.from('pk_leaderboard').select('user_id', { count: 'exact', head: true }).gt('hands', 0)
-            : supabase.from('player_stats').select('user_id', { count: 'exact', head: true }).gt('games', 0),
+            : game === 'quizpoker'
+              ? supabase.from('qp_leaderboard').select('user_id', { count: 'exact', head: true }).gt('rounds', 0)
+              : supabase.from('player_stats').select('user_id', { count: 'exact', head: true }).gt('games', 0),
         supabase.from('game_results').select(RESULT_COLS).eq('user_id', me).order('created_at'),
         supabase.from('user_counters').select('value').eq('user_id', me).eq('key', 'fox').maybeSingle(),
         supabase.from('profiles').select('id, display_name, showcase, title, show_badges, show_title, frame, avatar, avatar_color, crown'),
@@ -134,6 +137,12 @@ export function AchievementsContent({ game = 'doppelkopf', profilePage = false }
           avatarColor: (p.avatar_color as string | null) ?? null,
           crown: (p.crown as string[] | null) ?? null,
         });
+      }
+      if (game === 'quizpoker') {
+        const { data: counters } = await supabase.from('user_counters').select('key, value').eq('user_id', me).in('key', QP_COUNTER_KEYS);
+        const c = Object.fromEntries((counters ?? []).map((r) => [r.key as string, r.value as number]));
+        setProgress({ qp_stammspieler: c.qp_rounds ?? 0, qp_dreiSiege: c.qp_wins ?? 0, qp_zehnSiege: c.qp_wins ?? 0, qp_serie: c.qp_streak ?? 0 });
+        return;
       }
       if (game === 'poker') {
         const { data: counters } = await supabase.from('user_counters').select('key, value').eq('user_id', me).in('key', PK_COUNTER_KEYS);
@@ -703,8 +712,8 @@ function SeasonHall({ me, look, save }: { me: string | null; look: Look; save: (
     <section className="grid gap-6 pt-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
       <div>
         <h2 className="mb-2 text-sm font-medium">{current ? `Season ${current.id} · läuft` : 'Season'}</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          {(['doppelkopf', 'blackjack', 'poker'] as const).map((g) => (
+        <div className="grid grid-cols-2 gap-3">
+          {(['doppelkopf', 'blackjack', 'poker', 'quizpoker'] as const).map((g) => (
             <MySeasonTile key={g} game={g} season={current?.id ?? null} me={me} />
           ))}
         </div>
