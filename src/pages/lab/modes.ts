@@ -18,7 +18,7 @@ export const MODES: Mode[] = [
   { key: 'quizpoker', title: 'Quiz-Poker', tagline: 'Schätzfragen, Hinweise, Einsätze. Wissen ist Blatt.', players: '3–8 Spieler', live: false, color: '#c084fc', glyph: '?' },
 ];
 
-export const BRAND = 'Kartenhaus';
+export const BRAND = 'Ace of Spades';
 
 /** Malt die große Modus-Karte (Vorderseite) */
 export function paintModeCard(mode: Mode, w = 640, withTitle = true): HTMLCanvasElement {

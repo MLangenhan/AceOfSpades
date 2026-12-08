@@ -4,7 +4,7 @@ import { MODES } from './lab/modes';
 import { Motif, PANEL } from './lab/TitelLab';
 import { FilmGrain } from './lab/FakeFilm';
 
-// Startseite „Kartenhaus“ (aus Lab-Entwurf B2): Scherenschnitt-Felder wie in B, aber gefilmt.
+// Startseite „Ace of Spades“ (aus Lab-Entwurf B2): Scherenschnitt-Felder wie in B, aber gefilmt.
 // Ein Projektor-Lichtkegel fällt auf das gewählte Feld, der Rest liegt im Schatten
 // (Teal-Orange-Grading über eine Multiply-Ebene). Staub schwebt im Licht, Funken steigen
 // vom Motiv auf, beim Start „belichtet“ das Bild über, beim Klick blitzt es weiß ab.
@@ -45,6 +45,14 @@ interface Spark { x: number; y: number; vx: number; vy: number; life: number; ma
 export function StartPage() {
   const [hover, setHover] = useState<number | null>(null);
   const navigate = useNavigate();
+  // Browser-Tab: auf der Spielauswahl heißt die Seite wie die Sammlung, sonst wie das Spiel
+  useEffect(() => {
+    const prev = document.title;
+    document.title = 'Ace of Spades';
+    return () => {
+      document.title = prev;
+    };
+  }, []);
   const rootRef = useRef<HTMLDivElement>(null);
   const shadeRef = useRef<HTMLCanvasElement>(null);
   const lightRef = useRef<HTMLCanvasElement>(null);

@@ -50,13 +50,44 @@ body {
 }
 
 /* Spielfläche: flach, nur ein ganz leichter Lichtkegel zur Mitte */
-/* Seiten im Kartenhaus-Look (Startseite, Doppelkopf-Start): warmes Dunkel statt Filz */
+/* Seiten im Look der Startseite (Startseite, Doppelkopf-Start): warmes Dunkel statt Filz */
 .kino-page {
   background: radial-gradient(ellipse 90% 60% at 50% 0%, #2a1d16, #14100c 65%);
 }
 
 .felt {
   background: radial-gradient(ellipse at 50% 40%, var(--color-felt-800), var(--color-felt-900) 70%);
+}
+
+/* Spieltisch: der ganze Raum in Filzfarbe, von einer Lampe über dem Tisch beleuchtet.
+   Lichtfleck in der Mitte (Filz heller, leicht warm), Stoffstruktur, dunkle Ränder. */
+.felt-table {
+  background:
+    radial-gradient(ellipse 80% 75% at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.45) 100%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='1.2' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.16 0'/></filter><rect width='100%' height='100%' filter='url(%23f)'/></svg>"),
+    radial-gradient(
+      ellipse 58% 52% at 50% 42%,
+      color-mix(in oklab, var(--color-felt-600) 88%, #ffd29a) 0%,
+      var(--color-felt-700) 28%,
+      var(--color-felt-800) 52%,
+      var(--color-felt-900) 78%,
+      var(--color-felt-950) 100%
+    );
+}
+/* Weicher Lichtstrahl von der Lampe oben – rein dekorativ, hinter allem */
+.felt-table::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -4%;
+  z-index: -1;
+  width: 48%;
+  height: 58%;
+  transform: translateX(-50%);
+  clip-path: polygon(41% 0, 59% 0, 100% 100%, 0 100%);
+  background: linear-gradient(to bottom, rgba(255, 222, 170, 0.09), rgba(255, 222, 170, 0.025) 70%, transparent);
+  filter: blur(18px);
+  pointer-events: none;
 }
 
 @utility panel {

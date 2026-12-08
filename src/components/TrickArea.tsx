@@ -122,12 +122,17 @@ export function TrickArea({
         aria-hidden
         className="absolute inset-0 rounded-[50%]"
         style={{
-          background: 'radial-gradient(ellipse at 50% 38%, var(--mat-1) 0%, var(--mat-2) 48%, var(--mat-3) 78%, var(--mat-4) 100%)',
+          // Lichtfleck der Lampe, Filzstruktur, darunter der Filz in der gewählten Farbe
+          background: [
+            'radial-gradient(ellipse 55% 50% at 50% 36%, rgba(255,214,160,0.16), rgba(255,214,160,0.05) 55%, transparent 75%)',
+            "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.2 0'/></filter><rect width='100%' height='100%' filter='url(%23f)'/></svg>\")",
+            'radial-gradient(ellipse at 50% 38%, var(--mat-1) 0%, var(--mat-2) 50%, var(--mat-3) 80%, var(--mat-4) 100%)',
+          ].join(', '),
         }}
         animate={{
           boxShadow: complete
-            ? 'inset 0 2px 40px rgba(0,0,0,0.55), inset 0 0 0 1.5px rgba(232,205,133,0.75), 0 0 60px 4px rgba(217,180,90,0.28), 0 30px 80px -24px rgba(0,0,0,0.7)'
-            : 'inset 0 2px 40px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(217,180,90,0.28), 0 0 0 0 rgba(217,180,90,0), 0 30px 80px -24px rgba(0,0,0,0.7)',
+            ? 'inset 0 2px 40px rgba(0,0,0,0.55), inset 0 0 0 1.5px rgba(232,205,133,0.75), 0 0 0 12px #2b1b12, 0 -1px 0 12px rgba(255,214,160,0.2), 0 0 0 14px #120b07, 0 0 60px 18px rgba(217,180,90,0.28), 0 40px 70px -10px rgba(0,0,0,0.75)'
+            : 'inset 0 2px 40px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(217,180,90,0.28), 0 0 0 12px #2b1b12, 0 -1px 0 12px rgba(255,214,160,0.2), 0 0 0 14px #120b07, 0 0 0 14px rgba(217,180,90,0), 0 40px 70px -10px rgba(0,0,0,0.75)',
         }}
         transition={{ duration: 0.5 }}
       />

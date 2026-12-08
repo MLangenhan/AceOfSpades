@@ -25,11 +25,11 @@ export function TopBar({ children }: { children?: ReactNode }) {
   );
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 px-3 sm:gap-3 sm:px-4">
-      {/* Kartenhaus / Doppelkopf: zurück zur Spielauswahl oder zur Doppelkopf-Startseite */}
+      {/* Ace of Spades / Doppelkopf: zurück zur Spielauswahl oder zur Doppelkopf-Startseite */}
       <nav className="flex items-center gap-2 text-white" aria-label="Bereich">
         <Link to="/" onClick={back.go} className="flex items-center text-white/60 transition-colors hover:text-white" title="Zur Spielauswahl" aria-label="Zur Spielauswahl">
           <ChevronLeft className="size-5 sm:hidden" />
-          <span className="tag hidden text-[11px] tracking-[0.3em] sm:inline">KARTENHAUS</span>
+          <span className="tag hidden text-[11px] tracking-[0.3em] sm:inline">ACE OF SPADES</span>
         </Link>
         {back.overlay}
         <span className="hidden text-white/30 sm:inline">/</span>

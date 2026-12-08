@@ -1247,7 +1247,7 @@ export function GameView({
     <div className="flex min-h-0 flex-1 overflow-hidden">
       {mobile ? (
         // Handy: Kameras klein in einer Reihe, darunter der Stich, unten die Hand
-        <main ref={tableRef} className="felt relative isolate flex min-w-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto px-2 pt-1 pb-2">
+        <main ref={tableRef} className="felt felt-table relative isolate flex min-w-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto px-2 pt-1 pb-2">
           <Atmosphere />
           <div className="grid grid-cols-4 gap-1.5">
             {seatFor(1, true)}
@@ -1296,7 +1296,7 @@ export function GameView({
       ) : (
       <main
         ref={tableRef}
-        className="felt relative isolate grid min-w-0 flex-1 gap-3 overflow-hidden p-3"
+        className="felt felt-table relative isolate grid min-w-0 flex-1 gap-3 overflow-hidden p-3"
         style={{ gridTemplateColumns: `${camW}px minmax(0, 1fr) ${camW}px`, gridTemplateRows: 'auto minmax(0, 1fr) auto' }}
       >
         <Atmosphere />

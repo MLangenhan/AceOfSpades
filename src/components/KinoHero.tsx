@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { FilmGrain } from '../pages/lab/FakeFilm';
 import { Motif, PANEL } from '../pages/lab/TitelLab';
 
-// Kopfbereich der Spielseiten im Look der Kartenhaus-Startseite: das rote Scherenschnitt-Feld,
+// Kopfbereich der Spielseiten im Look der Startseite (Ace of Spades): das rote Scherenschnitt-Feld,
 // angeleuchtet, mit Staub im Licht. Kommt man von der Startseite (state.kino), füllt das Feld
 // erst den ganzen Bildschirm – so wie es dort beim Klick aufgezogen wurde – und zieht sich dann
 // nach oben zurück.
