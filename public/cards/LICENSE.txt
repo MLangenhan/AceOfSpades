@@ -3,6 +3,8 @@ Zahlenkarten (A, 10, 9) und Rückseite:
   https://revk.uk/2018/06/svg-vector-playing-cards.html
   Lizenz: CC0 1.0 (Public Domain), https://creativecommons.org/publicdomain/zero/1.0/
   Angepasst: Rückseite blau eingefärbt.
+  Die Zahlenkarten 2–8 (für Blackjack) sind im selben Bauplan nachgebaut, Farbsymbole aus den
+  Originalen: assets/revk-cards/make-low-cards.mjs
 
 Bildkarten (Bube, Dame, König, *.jpg):
   Ausgeschnitten aus den Scans "Berlinerbild_Buben.jpg", "Berlinerbild_Damen.jpg" und

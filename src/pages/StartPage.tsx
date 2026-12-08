@@ -337,7 +337,7 @@ export function StartPage() {
         if (openRef.current < 1) requestAnimationFrame(ramp);
       };
       requestAnimationFrame(ramp);
-      setTimeout(() => navigate('/doppelkopf', { state: { kino: true } }), 720);
+      setTimeout(() => navigate(`/${MODES[i].key}`, { state: { kino: true } }), 720);
     } else flashRef.current = 0.35;
   };
 

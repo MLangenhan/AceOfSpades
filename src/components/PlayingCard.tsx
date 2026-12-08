@@ -13,7 +13,9 @@ const backUrl = (key: string) => {
 };
 
 const BASE = `${import.meta.env.BASE_URL}cards/`;
-const RANK_FILE = { '9': '9', '10': 'T', J: 'J', Q: 'Q', K: 'K', A: 'A' } as const;
+// 2–8 gibt es nur für Blackjack; Doppelkopf nutzt 9 bis Ass
+const RANK_FILE: Record<string, string> = { '2': '2', '3': '3', '4': '4', '5': '5', '6': '6', '7': '7', '8': '8', '9': '9', '10': 'T', J: 'J', Q: 'Q', K: 'K', A: 'A' };
+const DOKO_RANKS = ['9', '10', 'J', 'Q', 'K', 'A'];
 
 /** Höhe / Breite einer Karte */
 export const CARD_RATIO = 336 / 240;
@@ -34,7 +36,7 @@ let preloaded = false;
 export function preloadCards() {
   if (preloaded || typeof Image === 'undefined') return;
   preloaded = true;
-  const faces = Object.values(RANK_FILE).flatMap((r) => ['C', 'S', 'H', 'D'].map((s) => fileOf(r, s)));
+  const faces = DOKO_RANKS.flatMap((r) => ['C', 'S', 'H', 'D'].map((s) => fileOf(RANK_FILE[r], s)));
   for (const src of [...faces, `${BASE}back.svg`]) new Image().src = src;
 }
 

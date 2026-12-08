@@ -7,7 +7,12 @@ import { supabase } from '../lib/supabase';
 import { SettingsDialog } from './SettingsDialog';
 import { StatsDialog } from './StatsDialog';
 
-export function TopBar({ children }: { children?: ReactNode }) {
+const GAMES = {
+  doppelkopf: { to: '/doppelkopf', label: 'Doppelkopf' },
+  blackjack: { to: '/blackjack', label: 'Blackjack' },
+} as const;
+
+export function TopBar({ children, game = 'doppelkopf' }: { children?: ReactNode; game?: keyof typeof GAMES }) {
   const { profile, session } = useAuth();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
@@ -33,9 +38,9 @@ export function TopBar({ children }: { children?: ReactNode }) {
         </Link>
         {back.overlay}
         <span className="hidden text-white/30 sm:inline">/</span>
-        <Link to="/doppelkopf" className="flex items-center gap-2" data-tour="home">
-          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="Doppelkopf" className="h-6 w-6 sm:hidden" />
-          <span className="display hidden text-2xl uppercase sm:inline">Doppelkopf</span>
+        <Link to={GAMES[game].to} className="flex items-center gap-2" data-tour="home">
+          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt={GAMES[game].label} className="h-6 w-6 sm:hidden" />
+          <span className="display hidden text-2xl uppercase sm:inline">{GAMES[game].label}</span>
         </Link>
       </nav>
       <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">{children}</div>
@@ -47,7 +52,7 @@ export function TopBar({ children }: { children?: ReactNode }) {
       <StatsDialog open={achievementsOpen} onClose={() => setAchievementsOpen(false)} view="achievements" />
       {session ? (
         <nav className="flex shrink-0 items-center gap-1" data-tour="nav">
-          {inGame ? (
+          {game !== 'doppelkopf' ? null : inGame ? (
             <button className={statsClass} onClick={() => setStatsOpen(true)} aria-label="Statistik">
               {statsLabel}
             </button>
@@ -56,7 +61,7 @@ export function TopBar({ children }: { children?: ReactNode }) {
               {statsLabel}
             </Link>
           )}
-          {inGame ? (
+          {game !== 'doppelkopf' ? null : inGame ? (
             <button className={statsClass} onClick={() => setAchievementsOpen(true)} aria-label="Erfolge">
               <Trophy className="size-5 sm:hidden" />
               <span className="hidden sm:inline">Erfolge</span>
