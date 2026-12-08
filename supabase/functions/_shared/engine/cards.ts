@@ -84,5 +84,6 @@ export const RANK_NAMES: Record<Rank, string> = {
 };
 
 export function cardName(card: Card): string {
-  return `${SUIT_NAMES[suitOf(card)]}-${RANK_NAMES[rankOf(card)]}`;
+  // 2–8 kommen nur in Blackjack vor und werden als Zahl genannt
+  return `${SUIT_NAMES[suitOf(card)]}-${RANK_NAMES[rankOf(card)] ?? rankOf(card)}`;
 }

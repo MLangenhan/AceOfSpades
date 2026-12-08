@@ -11,6 +11,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@engine': fileURLToPath(new URL('./supabase/functions/_shared/engine/index.ts', import.meta.url)),
+      '@blackjack': fileURLToPath(new URL('./supabase/functions/_shared/blackjack/engine.ts', import.meta.url)),
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },

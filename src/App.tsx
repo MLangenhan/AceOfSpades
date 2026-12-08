@@ -23,6 +23,7 @@ import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { PracticePage } from './pages/PracticePage';
 import { StatsPage } from './pages/StatsPage';
+import { BlackjackPage } from './pages/BlackjackPage';
 import { AchievementsPage } from './pages/AchievementsPage';
 import { TablePage } from './pages/TablePage';
 
@@ -79,6 +80,7 @@ export function App() {
             <Routes>
               <Route path="/login" element={<LoginPage />} />
               <Route path="/uebung" element={<PracticePage />} />
+              <Route path="/blackjack" element={<BlackjackPage />} />
               {/* Entwürfe für die neue Kartenspiel-Startseite */}
               <Route path="/lab" element={<LabIndex />} />
               <Route path="/lab/orbit" element={<OrbitLab />} />
