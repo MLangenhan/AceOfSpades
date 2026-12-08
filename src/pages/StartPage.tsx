@@ -45,7 +45,6 @@ export function StartPage() {
   const [hover, setHover] = useState<number | null>(null);
   const navigate = useNavigate();
   const rootRef = useRef<HTMLDivElement>(null);
-  const weaveRef = useRef<HTMLDivElement>(null);
   const shadeRef = useRef<HTMLCanvasElement>(null);
   const lightRef = useRef<HTMLCanvasElement>(null);
   const hoverRef = useRef<number | null>(null);
@@ -122,7 +121,7 @@ export function StartPage() {
     const cone = { top: 0.5, bot: 0.5, str: 0.4, width: 1 };
     let t0 = performance.now();
     let last = t0;
-    let frame = 0;
+    let lastFlick = -1;
     let flick = 1;
     let raf = 0;
 
@@ -136,7 +135,6 @@ export function StartPage() {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const t = (now - t0) / 1000;
-      frame++;
       const h = litRef.current;
       const chosen = hoverRef.current !== null;
       const k = 1 - Math.exp(-dt * 4);
@@ -152,8 +150,12 @@ export function StartPage() {
       cone.bot += (tgt.bot - cone.bot) * k;
       cone.str += ((chosen ? 1 : h !== null ? 0.8 : 0.55) - cone.str) * k;
       cone.width += ((h !== null ? 1 : 1.6) - cone.width) * k;
-      // Projektor-Flackern im 24-fps-Takt
-      if (frame % 2 === 0) flick = 1 + (Math.random() - 0.5) * 0.05 + Math.sin(t * 31) * 0.01;
+      // Projektor-Flackern im 24-fps-Takt, unabhängig von der Bildrate des Monitors
+      const tick = Math.floor(t * 24);
+      if (tick !== lastFlick) {
+        lastFlick = tick;
+        flick = 1 + (Math.random() - 0.5) * 0.05 + Math.sin(t * 31) * 0.01;
+      }
       flashRef.current *= Math.exp(-dt * 3.2);
       const flash = flashRef.current;
       // Einblendung: aus dem Schwarz heraus überbelichten, dann setzen
@@ -279,10 +281,6 @@ export function StartPage() {
       lg.globalAlpha = 1;
       lg.globalCompositeOperation = 'source-over';
 
-      // Bildstand-Wackeln wie bei einer Filmrolle
-      if (frame % 2 === 0 && weaveRef.current) {
-        weaveRef.current.style.transform = `translate(${(Math.random() - 0.5) * 1.2}px, ${(Math.random() - 0.5) * 1.6}px)`;
-      }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -316,7 +314,7 @@ export function StartPage() {
           <feDisplacementMap in="SourceGraphic" scale="4" />
         </filter>
       </svg>
-      <div ref={weaveRef} className="absolute inset-0">
+      <div className="absolute inset-0">
         {/* langsame Kamerafahrt nach vorn */}
         <div className="absolute inset-[-2%] animate-[push_24s_ease-in-out_infinite_alternate]">
           {MODES.map((m, i) => {
