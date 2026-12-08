@@ -23,7 +23,10 @@ import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { PracticePage } from './pages/PracticePage';
 import { StatsPage } from './pages/StatsPage';
-import { BlackjackPage } from './pages/BlackjackPage';
+import { BlackjackHome } from './pages/BlackjackHome';
+import { BlackjackLocalPage } from './pages/BlackjackLocalPage';
+import { BlackjackStatsPage } from './pages/BlackjackStatsPage';
+import { BlackjackTablePage } from './pages/BlackjackTablePage';
 import { AchievementsPage } from './pages/AchievementsPage';
 import { TablePage } from './pages/TablePage';
 
@@ -80,7 +83,32 @@ export function App() {
             <Routes>
               <Route path="/login" element={<LoginPage />} />
               <Route path="/uebung" element={<PracticePage />} />
-              <Route path="/blackjack" element={<BlackjackPage />} />
+              <Route path="/blackjack" element={<BlackjackHome />} />
+              <Route path="/blackjack/lokal" element={<BlackjackLocalPage />} />
+              <Route
+                path="/bj/:code"
+                element={
+                  <RequireAuth>
+                    <BlackjackTablePage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/blackjack/statistik"
+                element={
+                  <RequireAuth>
+                    <BlackjackStatsPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/blackjack/erfolge"
+                element={
+                  <RequireAuth>
+                    <AchievementsPage game="blackjack" />
+                  </RequireAuth>
+                }
+              />
               {/* Entwürfe für die neue Kartenspiel-Startseite */}
               <Route path="/lab" element={<LabIndex />} />
               <Route path="/lab/orbit" element={<OrbitLab />} />

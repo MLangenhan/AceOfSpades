@@ -41,6 +41,7 @@ export function Seat({
   pile,
   compact,
   media,
+  giphy = true,
   reaction,
   title,
   badges,
@@ -72,6 +73,8 @@ export function Seat({
   compact?: boolean;
   /** Statt Kamerabild (z. B. Katze eines Bots) */
   media?: ReactNode;
+  /** media ist ein GIPHY-GIF: Hinweis anzeigen (Standard) */
+  giphy?: boolean;
   /** Gerade gesendete Reaktion (Applaus, Autsch …) */
   reaction?: ShownReaction;
   /** Vitrine: gekaufter Titel und bis zu drei Erfolge */
@@ -131,7 +134,7 @@ export function Seat({
                 />
               </ProfileCard>
             </div>
-            {media && <span className="tag pointer-events-none absolute right-2 bottom-1 text-[7px] text-white/35">Powered by GIPHY</span>}
+            {media && giphy && <span className="tag pointer-events-none absolute right-2 bottom-1 text-[7px] text-white/35">Powered by GIPHY</span>}
             {callouts && callouts.length > 0 && (
               <div className="flex shrink-0 flex-col items-end gap-1">
                 {callouts.map((c) => (

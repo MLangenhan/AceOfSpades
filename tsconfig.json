@@ -16,7 +16,7 @@
     "types": ["vite/client", "node"],
     "paths": {
       "@engine": ["./supabase/functions/_shared/engine/index.ts"],
-      "@blackjack": ["./supabase/functions/_shared/blackjack/engine.ts"],
+      "@blackjack": ["./supabase/functions/_shared/blackjack/index.ts"],
       "@/*": ["./src/*"]
     }
   },

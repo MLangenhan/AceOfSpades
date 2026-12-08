@@ -4,6 +4,10 @@
 import { faceOf, sumAugen } from './cards.ts';
 import type { GameState, Party } from './game.ts';
 import { SOLO_TYPES } from './settings.ts';
+import { BJ_ACHIEVEMENTS, BJ_TITLES } from '../blackjack/achievements.ts';
+
+/** Zu welchem Spiel ein Erfolg oder Titel gehört – Erfolgspunkte gelten nur im eigenen Spiel */
+export type GameKey = 'doppelkopf' | 'blackjack';
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic';
 
@@ -26,6 +30,8 @@ export interface AchievementDef {
   target?: number;
   /** Sonderabzeichen: von Hand vergeben, zählt nicht zu den Erfolgen und bringt keine Punkte */
   special?: boolean;
+  /** Fehlt: Doppelkopf */
+  game?: GameKey;
 }
 
 const def = (key: string, rarity: Rarity, name: string, description: string, extra: Partial<AchievementDef> = {}): AchievementDef => ({
@@ -95,14 +101,18 @@ export const SPECIAL_ACHIEVEMENTS: AchievementDef[] = [
   ),
 ];
 
-export const ACHIEVEMENT_BY_KEY = new Map([...ACHIEVEMENTS, ...SPECIAL_ACHIEVEMENTS].map((a) => [a.key, a]));
+export const ACHIEVEMENT_BY_KEY = new Map([...ACHIEVEMENTS, ...SPECIAL_ACHIEVEMENTS, ...BJ_ACHIEVEMENTS].map((a) => [a.key, a]));
 
-/** Punkte aller freigeschalteten Erfolge */
-export function achievementPoints(keys: Iterable<string>): number {
+/** Erfolge eines Spiels (ohne Sonderabzeichen) */
+export const achievementsOf = (game: GameKey): AchievementDef[] => (game === 'blackjack' ? BJ_ACHIEVEMENTS : ACHIEVEMENTS);
+export const gameOfAchievement = (key: string): GameKey => ACHIEVEMENT_BY_KEY.get(key)?.game ?? 'doppelkopf';
+
+/** Punkte aller freigeschalteten Erfolge (mit Spiel: nur die Punkte dieses Spiels) */
+export function achievementPoints(keys: Iterable<string>, game?: GameKey): number {
   let sum = 0;
   for (const k of keys) {
     const a = ACHIEVEMENT_BY_KEY.get(k);
-    if (a && !a.special) sum += RARITIES[a.rarity].points;
+    if (a && !a.special && (!game || (a.game ?? 'doppelkopf') === game)) sum += RARITIES[a.rarity].points;
   }
   return sum;
 }
@@ -313,6 +323,8 @@ export interface TitleDef {
   rare?: boolean;
   /** Weibliche Form (gleicher Titel, gleicher Preis) – gespeichert als „key:f“ */
   nameF?: string;
+  /** Fehlt: Doppelkopf. Bezahlt wird mit den Erfolgspunkten dieses Spiels. */
+  game?: GameKey;
 }
 
 export const TITLES: TitleDef[] = [
@@ -333,7 +345,8 @@ export const TITLES: TitleDef[] = [
   { key: 'legende', name: 'Legende der Tafelrunde', cost: 400, rare: true },
 ];
 
-export const TITLE_BY_KEY = new Map(TITLES.map((t) => [t.key, t]));
+export const TITLE_BY_KEY = new Map([...TITLES, ...BJ_TITLES].map((t) => [t.key, t]));
+export const titlesOf = (game: GameKey): TitleDef[] => (game === 'blackjack' ? BJ_TITLES : TITLES);
 
 /** Titel samt gewählter Form: „stichsammler“ oder „stichsammler:f“ */
 export function titleOf(key: string | null | undefined): { def: TitleDef; name: string; female: boolean } | null {

@@ -52,25 +52,36 @@ export function TopBar({ children, game = 'doppelkopf' }: { children?: ReactNode
       <StatsDialog open={achievementsOpen} onClose={() => setAchievementsOpen(false)} view="achievements" />
       {session ? (
         <nav className="flex shrink-0 items-center gap-1" data-tour="nav">
-          {game !== 'doppelkopf' ? null : inGame ? (
-            <button className={statsClass} onClick={() => setStatsOpen(true)} aria-label="Statistik">
-              {statsLabel}
-            </button>
+          {game === 'blackjack' ? (
+            <>
+              <Link to="/blackjack/statistik" className={statsClass} aria-label="Statistik">
+                {statsLabel}
+              </Link>
+              <Link to="/blackjack/erfolge" className={statsClass} aria-label="Erfolge">
+                <Trophy className="size-5 sm:hidden" />
+                <span className="hidden sm:inline">Erfolge</span>
+              </Link>
+            </>
+          ) : inGame ? (
+            <>
+              <button className={statsClass} onClick={() => setStatsOpen(true)} aria-label="Statistik">
+                {statsLabel}
+              </button>
+              <button className={statsClass} onClick={() => setAchievementsOpen(true)} aria-label="Erfolge">
+                <Trophy className="size-5 sm:hidden" />
+                <span className="hidden sm:inline">Erfolge</span>
+              </button>
+            </>
           ) : (
-            <Link to="/statistik" className={statsClass} aria-label="Statistik">
-              {statsLabel}
-            </Link>
-          )}
-          {game !== 'doppelkopf' ? null : inGame ? (
-            <button className={statsClass} onClick={() => setAchievementsOpen(true)} aria-label="Erfolge">
-              <Trophy className="size-5 sm:hidden" />
-              <span className="hidden sm:inline">Erfolge</span>
-            </button>
-          ) : (
-            <Link to="/erfolge" className={statsClass} aria-label="Erfolge">
-              <Trophy className="size-5 sm:hidden" />
-              <span className="hidden sm:inline">Erfolge</span>
-            </Link>
+            <>
+              <Link to="/statistik" className={statsClass} aria-label="Statistik">
+                {statsLabel}
+              </Link>
+              <Link to="/erfolge" className={statsClass} aria-label="Erfolge">
+                <Trophy className="size-5 sm:hidden" />
+                <span className="hidden sm:inline">Erfolge</span>
+              </Link>
+            </>
           )}
           <span className="tag hidden px-2 text-[11px] text-white/45 md:inline">{profile?.display_name}</span>
           <button

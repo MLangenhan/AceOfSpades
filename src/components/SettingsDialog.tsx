@@ -104,6 +104,14 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
               hint="Zu Rundenbeginn, wenn du zuschaust."
             />
 
+            <h3 className="mt-5 mb-2 text-xs font-semibold tracking-wider text-white/50 uppercase">Blackjack</h3>
+            <Toggle
+              checked={prefs.bjTrainer}
+              onChange={(v) => setPref('bjTrainer', v)}
+              label="Strategie-Trainer"
+              hint="Zeigt den besten Zug laut Basisstrategie und meldet Abweichungen."
+            />
+
             <h3 className="mt-5 mb-2 text-xs font-semibold tracking-wider text-white/50 uppercase">Ton</h3>
             <Toggle
               checked={prefs.sound}

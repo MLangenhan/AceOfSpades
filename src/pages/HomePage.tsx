@@ -56,6 +56,7 @@ export function HomePage() {
         .from('tables')
         .select('*, table_players(profiles(display_name))')
         .in('id', ids)
+        .eq('game', 'doppelkopf')
         .order('created_at', { ascending: false })
         .limit(8);
       setRecent(

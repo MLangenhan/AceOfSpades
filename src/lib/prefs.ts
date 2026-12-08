@@ -62,6 +62,8 @@ export interface Prefs {
   voiceName: string;
   /** Kamera beim Betreten eines Tisches einschalten */
   camera: boolean;
+  /** Blackjack: Strategie-Trainer zeigt den besten Zug laut Basisstrategie */
+  bjTrainer: boolean;
 }
 
 const ALL_FX = Object.keys(FX_LABELS) as FxKey[];
@@ -86,6 +88,7 @@ const DEFAULTS: Prefs = {
   voice: true,
   voiceName: '',
   camera: true,
+  bjTrainer: false,
 };
 const KEY = 'doko:prefs';
 

@@ -1,4 +1,4 @@
-import { achievementPointsOf, ACHIEVEMENT_BY_KEY, TITLE_BY_KEY, titleOf, TITLES, type TitleDef } from '@engine';
+import { achievementPointsOf, ACHIEVEMENT_BY_KEY, type GameKey, TITLE_BY_KEY, titleOf, titlesOf, type TitleDef } from '@engine';
 import { Check, Coins, Lock, RotateCcw, Sparkles, X } from 'lucide-react';
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
@@ -34,7 +34,10 @@ export function TitleShop({
   onRefund,
   onWear,
   onPeek,
+  game = 'doppelkopf',
 }: {
+  /** Titel welchen Spiels – bezahlt wird mit dessen Erfolgspunkten */
+  game?: GameKey;
   owned: string[];
   free: number;
   name: string;
@@ -59,14 +62,16 @@ export function TitleShop({
     return () => c.stop();
   }, [free, shown]);
 
-  const sorted = [...TITLES].sort((a, b) => {
+  const sorted = [...titlesOf(game)].sort((a, b) => {
     if (sort === 'preis') return a.cost - b.cost;
     if (sort === 'besitz') return Number(owned.includes(b.key)) - Number(owned.includes(a.key)) || a.cost - b.cost;
     const ra = owned.includes(a.key) ? 2 : a.cost <= free ? 0 : 1;
     const rb = owned.includes(b.key) ? 2 : b.cost <= free ? 0 : 1;
     return ra - rb || a.cost - b.cost;
   });
-  const spent = owned.reduce((s, k) => s + (TITLE_BY_KEY.get(k)?.cost ?? 0), 0);
+  // Nur Titel dieses Spiels kosten dessen Punkte
+  const ownedHere = owned.filter((k) => (TITLE_BY_KEY.get(k)?.game ?? 'doppelkopf') === game);
+  const spent = ownedHere.reduce((s, k) => s + (TITLE_BY_KEY.get(k)?.cost ?? 0), 0);
 
   return (
     <div className="pt-6">
@@ -117,7 +122,7 @@ export function TitleShop({
                 <>
                   <p className="tag mt-3 mb-1 text-[10px] text-white/45">Ausgegeben für Titel</p>
                   <ul className="space-y-1">
-                    {owned.map((k) => (
+                    {ownedHere.map((k) => (
                       <li key={k} className="flex justify-between gap-3">
                         <span className="truncate text-white/70">{TITLE_BY_KEY.get(k)?.name ?? k}</span>
                         <span className="text-white/50 tabular-nums">−{TITLE_BY_KEY.get(k)?.cost ?? 0}</span>

@@ -1,14 +1,17 @@
 import {
   ACHIEVEMENT_BY_KEY,
-  ACHIEVEMENTS,
+  achievementsOf,
   type AchievementDef,
   achievementPoints,
   achievementProgress,
+  type GameKey,
+  gameOfAchievement,
   RARITIES,
   type Rarity,
   type ResultLite,
-  TITLES,
+  titlesOf,
 } from '@engine';
+import { BJ_COUNTER_KEYS } from '@blackjack';
 import { Check, Lock, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
@@ -62,7 +65,9 @@ const RARITY_BG: Record<Rarity, string> = {
 type Tab = 'erfolge' | 'vitrine' | 'shop' | 'verleihen';
 
 /** Trophäenschrank: Vorschau des Namensschilds, Erfolge, Vitrine und Titel-Shop */
-export function AchievementsContent() {
+export function AchievementsContent({ game = 'doppelkopf' }: { game?: GameKey }) {
+  const ACHIEVEMENTS = achievementsOf(game);
+  const TITLES = titlesOf(game);
   const { session, profile } = useAuth();
   const me = session?.user.id ?? null;
   const toast = useToast();
@@ -96,7 +101,9 @@ export function AchievementsContent() {
     (async () => {
       const [{ data: earned }, { count }, { data: mine }, { data: fox }, { data: profs }, { data: titles }] = await Promise.all([
         supabase.from('user_achievements').select('user_id, key, earned_at'),
-        supabase.from('player_stats').select('user_id', { count: 'exact', head: true }).gt('games', 0),
+        game === 'blackjack'
+          ? supabase.from('bj_leaderboard').select('user_id', { count: 'exact', head: true })
+          : supabase.from('player_stats').select('user_id', { count: 'exact', head: true }).gt('games', 0),
         supabase.from('game_results').select(RESULT_COLS).eq('user_id', me).order('created_at'),
         supabase.from('user_counters').select('value').eq('user_id', me).eq('key', 'fox').maybeSingle(),
         supabase.from('profiles').select('id, display_name, showcase, title, show_badges, show_title, frame, avatar, avatar_color'),
@@ -118,12 +125,27 @@ export function AchievementsContent() {
           avatarColor: (p.avatar_color as string | null) ?? null,
         });
       }
+      if (game === 'blackjack') {
+        // Fortschritt aus den Zählern der Edge Function
+        const { data: counters } = await supabase.from('user_counters').select('key, value').eq('user_id', me).in('key', BJ_COUNTER_KEYS);
+        const c = Object.fromEntries((counters ?? []).map((r) => [r.key as string, r.value as number]));
+        setProgress({
+          bj_lauf: c.bj_streak ?? 0,
+          bj_heisserTisch: c.bj_streak ?? 0,
+          bj_doppelschlag: c.bj_bjStreak ?? 0,
+          bj_dreifaltigkeit: c.bj_bjStreak ?? 0,
+          bj_lehrbuch: c.bj_book ?? 0,
+          bj_wandelndesLehrbuch: c.bj_book ?? 0,
+          bj_stammspieler: c.bj_rounds ?? 0,
+        });
+        return;
+      }
       const rows = (mine ?? []) as ResultLite[];
       const tableIds = [...new Set(rows.map((r) => r.table_id))];
       const { data: tables } = tableIds.length ? await supabase.from('game_results').select(RESULT_COLS).in('table_id', tableIds) : { data: [] };
       setProgress(achievementProgress(me, { mine: rows, tables: (tables ?? []) as ResultLite[], foxes: fox?.value ?? 0 }));
     })();
-  }, [me]);
+  }, [me, game]);
 
   const mineEarned = useMemo(() => new Map((all ?? []).filter((e) => e.user_id === me).map((e) => [e.key, e])), [all, me]);
   const holders = useMemo(() => {
@@ -131,7 +153,7 @@ export function AchievementsContent() {
     for (const e of all ?? []) m.set(e.key, [...(m.get(e.key) ?? []), e.user_id]);
     return m;
   }, [all]);
-  const points = achievementPoints(mineEarned.keys());
+  const points = achievementPoints(mineEarned.keys(), game);
   const spent = TITLES.filter((t) => owned.includes(t.key)).reduce((s, t) => s + t.cost, 0);
   const free = points - spent;
   // Sonderabzeichen schalten keine Rahmen frei
@@ -195,6 +217,7 @@ export function AchievementsContent() {
         </div>
         <div>
           <h1 className="display text-6xl sm:text-7xl">Trophäenschrank</h1>
+          {game === 'blackjack' && <p className="tag mt-1 text-[11px] text-white/50">Blackjack · Punkte gelten nur für Blackjack-Titel</p>}
           <div className="mt-3 flex flex-wrap items-end gap-x-8 gap-y-3">
             <div>
               <div className="tag text-[10px] text-white/45">Erfolgspunkte</div>
@@ -507,7 +530,8 @@ export function AchievementsContent() {
             free={free}
             name={name}
             look={look}
-            earned={[...mineEarned.keys()].filter((k) => !specials.has(k))}
+            game={game}
+            earned={[...mineEarned.keys()].filter((k) => !specials.has(k) && gameOfAchievement(k) === game)}
             onBuy={buy}
             onRefund={refund}
             onWear={(key) => void save({ title: key, ...(key ? { showTitle: true } : {}) })}
@@ -627,12 +651,12 @@ function Switch({ label, checked, onChange }: { label: string; checked: boolean;
   );
 }
 
-export function AchievementsPage() {
+export function AchievementsPage({ game = 'doppelkopf' }: { game?: GameKey }) {
   return (
     <div className="felt min-h-full">
-      <TopBar />
+      <TopBar game={game} />
       <main className="mx-auto max-w-5xl px-4 pt-4 pb-20">
-        <AchievementsContent />
+        <AchievementsContent game={game} />
       </main>
     </div>
   );

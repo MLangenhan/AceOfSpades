@@ -40,6 +40,8 @@ jobs:
         # --remote: neuere CLI-Versionen zielen sonst auf eine lokale Datenbank
         # --yes: im CI gibt es niemanden, der die Rückfrage bestätigt
         run: supabase db push --remote --yes
-      - name: Edge Function deployen
+      - name: Edge Functions deployen
         # --yes: im CI gibt es niemanden, der die Rückfrage bestätigt
-        run: supabase functions deploy game --remote="$PROJECT_REF" --use-api --yes
+        run: |
+          supabase functions deploy game --remote="$PROJECT_REF" --use-api --yes
+          supabase functions deploy blackjack --remote="$PROJECT_REF" --use-api --yes

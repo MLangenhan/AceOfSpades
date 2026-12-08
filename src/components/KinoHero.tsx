@@ -58,8 +58,21 @@ export function Dust({ cx = 0.78 }: { cx?: number }) {
   return <canvas ref={ref} className="pointer-events-none absolute inset-0 h-full w-full mix-blend-screen" />;
 }
 
-export function KinoHero({ kino, effects, topBar, children }: { kino: boolean; effects: boolean; topBar: ReactNode; children: ReactNode }) {
-  const c = PANEL.doppelkopf;
+export function KinoHero({
+  kino,
+  effects,
+  topBar,
+  children,
+  mode = 'doppelkopf',
+}: {
+  kino: boolean;
+  effects: boolean;
+  topBar: ReactNode;
+  children: ReactNode;
+  /** Welches Spiel: Farbe und Motiv wie auf der Startseite */
+  mode?: 'doppelkopf' | 'blackjack';
+}) {
+  const c = PANEL[mode];
   // Zielhöhe in px, damit die Höhe vom vollen Bildschirm aus weich animiert
   const [target] = useState(() => Math.round(Math.min(Math.max(340, window.innerHeight * 0.56), 560)));
   const full = typeof window !== 'undefined' ? window.innerHeight : target;
@@ -91,7 +104,7 @@ export function KinoHero({ kino, effects, topBar, children }: { kino: boolean; e
         transition={{ duration: 0.8, delay: kino ? 0.55 : 0.1, ease: [0.2, 1, 0.3, 1] }}
       >
         <g style={effects ? { animation: 'heroBob 5.5s ease-in-out infinite', transformBox: 'fill-box', transformOrigin: 'center' } : undefined}>
-          <Motif k="doppelkopf" on c={c} />
+          <Motif k={mode} on c={c} />
         </g>
       </motion.svg>
 
