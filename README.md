@@ -3,7 +3,7 @@
 Doppelkopf im Browser mit Freunden, mit Kamerabild aller Mitspieler.
 Frontend: React, Vite, Tailwind und Motion. Schriften: Big Shoulders Display für Überschriften, IBM Plex Mono für Labels, Geist für Text (alle selbst gehostet, keine Anfragen an Google). Backend: Supabase (Postgres, Realtime, Edge Function).
 
-**Live:** https://mlangenhan.github.io/Doppelkopf/
+**Live:** https://mlangenhan.github.io/AceOfSpades/
 
 ## Funktionen
 
@@ -67,8 +67,8 @@ Später läuft der Workflow automatisch, sobald sich etwas unter `supabase/` än
 
 Im Supabase-Dashboard → **Authentication → URL Configuration**:
 
-- **Site URL:** `https://mlangenhan.github.io/Doppelkopf/`
-- **Redirect URLs:** `https://mlangenhan.github.io/Doppelkopf/**` und für die Entwicklung `http://localhost:5173/**`
+- **Site URL:** `https://mlangenhan.github.io/AceOfSpades/`
+- **Redirect URLs:** `https://mlangenhan.github.io/AceOfSpades/**` und für die Entwicklung `http://localhost:5173/**`
 
 Empfehlung für eine private Freundesrunde: **Authentication → Sign In / Providers → Email → „Confirm email“ ausschalten**.
 Dann ist man nach der Registrierung sofort drin. Der eingebaute Mailversand von Supabase schafft ohnehin nur wenige Mails pro Stunde.

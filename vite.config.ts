@@ -4,8 +4,8 @@ import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath } from 'node:url';
 
 export default defineConfig({
-  // GitHub Pages liefert die Seite unter /Doppelkopf/ aus.
-  base: process.env.GITHUB_PAGES ? '/Doppelkopf/' : '/',
+  // GitHub Pages liefert die Seite unter /AceOfSpades/ aus.
+  base: process.env.GITHUB_PAGES ? '/AceOfSpades/' : '/',
   plugins: [react(), tailwindcss()],
   build: { chunkSizeWarningLimit: 900 },
   resolve: {
