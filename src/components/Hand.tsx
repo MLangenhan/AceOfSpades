@@ -1,3 +1,4 @@
+import { sound } from '../lib/sound';
 import { matches } from '../lib/keybinds';
 import { type Card, suitOf } from '@engine';
 import { AnimatePresence, motion } from 'motion/react';
@@ -77,6 +78,12 @@ export function Hand({
   // Tastatur: ← → wählt eine Karte, Leertaste/Enter/↑ spielt sie (bzw. wählt sie bei der Armut), Esc/↓ hebt die Wahl auf
   const [cursor, setCursor] = useState<Card | null>(null);
   if (cursor && (mode !== 'pick' || !cards.includes(cursor))) setCursor(null);
+  // Töne: Karte angehoben (Klick oder Tastatur), in der Armut mit dem Cursor gewählt
+  const lifted = mode === 'pick' ? cursor : selected;
+  useEffect(() => {
+    if (lifted) sound.cardSelect();
+  }, [lifted]);
+
   const keys = useRef({ cards, playable, mode, cursor, onPick });
   keys.current = { cards, playable, mode, cursor, onPick };
   useEffect(() => {
@@ -203,6 +210,9 @@ export function Hand({
               aria-disabled={!interactive}
               data-suit={suitOf(card)}
               onClick={() => click(card)}
+              onPointerEnter={(e) => {
+                if (e.pointerType === 'mouse' && interactive && !drag && !isSelected) sound.cardHover();
+              }}
               onPointerDown={(e) => down(e, card, i)}
               onPointerMove={move}
               onPointerUp={up}

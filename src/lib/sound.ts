@@ -152,10 +152,26 @@ export const sound = {
     const c = audio();
     if (!c) return;
     const at = c.currentTime + delay;
-    if (sample(c, 'card', { at, gain: 0.9, rate: rand(0.94, 1.08) })) return;
     noiseBurst(c, at, { filter: 'bandpass', freq: rand(2200, 3200), q: 0.8, gain: 0.9, attack: 0.002, decay: 0.08 });
     noiseBurst(c, at + 0.004, { filter: 'highpass', freq: 5000, q: 0.5, gain: 0.25, attack: 0.001, decay: 0.03 });
     thump(c, at + 0.003, 0.35);
+  },
+
+  /** Maus über einer Karte der Hand: ganz leises Streifen */
+  cardHover() {
+    const c = audio();
+    if (!c) return;
+    const at = c.currentTime;
+    noiseBurst(c, at, { filter: 'bandpass', freq: rand(4200, 5200), q: 1.2, gain: 0.12, attack: 0.003, decay: 0.03 });
+  },
+
+  /** Karte in der Hand angehoben (ausgewählt) */
+  cardSelect() {
+    const c = audio();
+    if (!c) return;
+    const at = c.currentTime;
+    noiseBurst(c, at, { filter: 'bandpass', freq: rand(2600, 3200), sweepTo: 4200, q: 0.9, gain: 0.32, attack: 0.004, decay: 0.06 });
+    thump(c, at + 0.002, 0.08, 220, 140);
   },
 
   /** Großer Trumpf knallt auf den Tisch */
