@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PlayerStats } from './PlayerStats';
 import { SectionLabel } from './SectionLabel';
+import { SeasonBoard } from './SeasonBoard';
 import { useAuth } from '../lib/auth';
 import { RecentGames } from './RecentGames';
 import { BadgeRow, TitleTag } from './Showcase';
@@ -93,7 +94,12 @@ export function StatsContent({ inDialog }: { inDialog?: boolean }) {
       <p className="mt-3 text-sm text-white/50">Tippe auf einen Namen für die Aufschlüsselung.</p>
 
       <section className="mt-10 border-t border-white/[0.08] py-10">
-        <SectionLabel n="01">Spieler</SectionLabel>
+        <SectionLabel n="01">Season</SectionLabel>
+        <SeasonBoard game="doppelkopf" me={me ?? null} />
+      </section>
+
+      <section className="border-t border-white/[0.08] py-10">
+        <SectionLabel n="02">Spieler · Allzeit</SectionLabel>
         {stats === null ? (
           <p className="tag text-[11px] text-white/40">Lädt …</p>
         ) : stats.length === 0 ? (
@@ -171,7 +177,7 @@ export function StatsContent({ inDialog }: { inDialog?: boolean }) {
       </section>
 
       <section className="border-t border-white/[0.08] py-10">
-        <SectionLabel n="02">Letzte Spiele</SectionLabel>
+        <SectionLabel n="03">Letzte Spiele</SectionLabel>
         <div className="max-w-2xl">
           <RecentGames
             games={recent}
@@ -183,7 +189,7 @@ export function StatsContent({ inDialog }: { inDialog?: boolean }) {
       </section>
 
       <section className="border-t border-white/[0.08] py-10">
-        <SectionLabel n="03">Abende</SectionLabel>
+        <SectionLabel n="04">Abende</SectionLabel>
         {evenings.length === 0 ? (
           <p className="text-white/50">Noch keine Abende.</p>
         ) : (

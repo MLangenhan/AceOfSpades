@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { arrowLink, SectionLabel } from '../components/SectionLabel';
 import { TopBar } from '../components/TopBar';
+import { SeasonBoard } from '../components/SeasonBoard';
 import { useAuth } from '../lib/auth';
 import type { BjResultRow } from '../lib/bj';
 import { supabase } from '../lib/supabase';
@@ -226,17 +227,23 @@ export function BlackjackStatsPage() {
           </>
         )}
 
+        {/* ---------- Season ---------- */}
+        <section className="border-t border-white/[0.08] py-8">
+          <SectionLabel n="05">Season</SectionLabel>
+          <SeasonBoard game="blackjack" me={me} />
+        </section>
+
         {/* ---------- Global ---------- */}
         <section className="border-t border-white/[0.08] py-8">
           <SectionLabel
-            n="05"
+            n="06"
             action={
               <Link to="/blackjack/erfolge" className={arrowLink}>
                 Erfolge →
               </Link>
             }
           >
-            Rangliste · Meiste Chips gewonnen, alle Spieler
+            Rangliste · Allzeit · meiste Chips gewonnen
           </SectionLabel>
           {leaders === null ? (
             <p className="tag text-[11px] text-white/40">Lädt …</p>
