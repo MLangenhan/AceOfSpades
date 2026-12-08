@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Crown } from 'lucide-react';
 import { type FrameKey, frameLook } from '../lib/cosmetics';
+import { GAME_LABEL, type SeasonGame } from '../lib/seasons';
 import { BadgeRow, TitleTag } from './Showcase';
 
 /** Namensschild: Name, darunter der Titel, rechts die Badges – auf Wunsch mit Rahmen */
@@ -36,7 +37,7 @@ export function Nametag({
           {crown && crown.length > 0 && (
             <Crown
               className={`shrink-0 fill-gold-400/40 text-gold-300 drop-shadow-[0_0_4px_rgba(232,205,133,0.7)] ${compact ? 'size-3' : 'size-3.5'}`}
-              aria-label={`Champion der letzten Season (${crown.map((g) => (g === 'blackjack' ? 'Blackjack' : 'Doppelkopf')).join(', ')})`}
+              aria-label={`Champion der letzten Season (${crown.map((g) => GAME_LABEL[g as SeasonGame] ?? g).join(', ')})`}
             />
           )}
           <span className="truncate">{name}</span>

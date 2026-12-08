@@ -1,4 +1,4 @@
-import { Club, Keyboard, type LucideIcon, Settings2, SlidersHorizontal, Spade, Sparkles, Volume2, X } from 'lucide-react';
+import { Club, Diamond, Keyboard, type LucideIcon, Settings2, SlidersHorizontal, Spade, Sparkles, Volume2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { createPortal } from 'react-dom';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -29,26 +29,28 @@ const PAD: [string[], string][] = [
 const FX_GENERAL: FxKey[] = ['scene', 'atmosphere', 'cursor'];
 const FX_DOKO: FxKey[] = ['tilt', 'impact', 'moments', 'reveal', 'confetti', 'cats'];
 
-export type SettingsScope = 'all' | 'doppelkopf' | 'blackjack';
-type TabKey = 'allgemein' | 'spiel' | 'doppelkopf' | 'blackjack' | 'ton' | 'effekte' | 'steuerung';
+export type SettingsScope = 'all' | 'doppelkopf' | 'blackjack' | 'poker';
+type TabKey = 'allgemein' | 'spiel' | 'doppelkopf' | 'blackjack' | 'poker' | 'ton' | 'effekte' | 'steuerung';
 
 const TAB_META: Record<TabKey, { label: string; icon: LucideIcon }> = {
   allgemein: { label: 'Allgemein', icon: SlidersHorizontal },
   spiel: { label: 'Spiel', icon: Spade },
   doppelkopf: { label: 'Doppelkopf', icon: Spade },
   blackjack: { label: 'Blackjack', icon: Club },
+  poker: { label: 'Poker', icon: Diamond },
   ton: { label: 'Ton', icon: Volume2 },
   effekte: { label: 'Effekte', icon: Sparkles },
   steuerung: { label: 'Steuerung', icon: Keyboard },
 };
 
 const TABS: Record<SettingsScope, TabKey[]> = {
-  all: ['allgemein', 'doppelkopf', 'blackjack', 'ton', 'effekte', 'steuerung'],
+  all: ['allgemein', 'doppelkopf', 'blackjack', 'poker', 'ton', 'effekte', 'steuerung'],
   doppelkopf: ['spiel', 'ton', 'effekte', 'steuerung'],
   blackjack: ['spiel', 'ton', 'effekte', 'steuerung'],
+  poker: ['spiel', 'ton', 'effekte', 'steuerung'],
 };
 
-const SCOPE_LABEL: Record<SettingsScope, string> = { all: 'Alle Spiele', doppelkopf: 'Doppelkopf', blackjack: 'Blackjack' };
+const SCOPE_LABEL: Record<SettingsScope, string> = { all: 'Alle Spiele', doppelkopf: 'Doppelkopf', blackjack: 'Blackjack', poker: 'Poker' };
 
 /**
  * Einstellungen in Tabs. scope 'all' zeigt alles nach Kategorien,
@@ -171,6 +173,7 @@ export function SettingsDialog({ open, onClose, scope: initialScope = 'all' }: {
                     {tab === 'allgemein' && <GeneralTab />}
                     {(tab === 'doppelkopf' || (tab === 'spiel' && game === 'doppelkopf')) && <DokoTab inGame={!!game} />}
                     {(tab === 'blackjack' || (tab === 'spiel' && game === 'blackjack')) && <BlackjackTab inGame={!!game} />}
+                    {(tab === 'poker' || (tab === 'spiel' && game === 'poker')) && <PokerTab inGame={!!game} />}
                     {tab === 'ton' && <SoundTab game={game} />}
                     {tab === 'effekte' && <FxTab game={game} />}
                     {tab === 'steuerung' && <ControlsTab game={game} />}
@@ -304,7 +307,24 @@ function BlackjackTab({ inGame }: { inGame: boolean }) {
   );
 }
 
-function SoundTab({ game }: { game: 'doppelkopf' | 'blackjack' | null }) {
+function PokerTab({ inGame }: { inGame: boolean }) {
+  const [prefs, setPref] = usePrefs();
+  return (
+    <>
+      <Group title="Hilfe am Tisch">
+        <Toggle
+          checked={prefs.pkTrainer}
+          onChange={(v) => setPref('pkTrainer', v)}
+          label="Poker-Trainer"
+          hint="Zeigt dein Blatt, die Gewinnchance (simuliert), Pot Odds, Outs und eine Empfehlung mit Begründung. Zählt weiter für Statistik und Erfolge."
+        />
+      </Group>
+      {inGame && <CameraGroup />}
+    </>
+  );
+}
+
+function SoundTab({ game }: { game: 'doppelkopf' | 'blackjack' | 'poker' | null }) {
   const [prefs, setPref] = usePrefs();
   // Stimmen lädt der Browser erst nach und nach
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => germanVoices());
@@ -315,7 +335,7 @@ function SoundTab({ game }: { game: 'doppelkopf' | 'blackjack' | null }) {
     update();
     return () => window.speechSynthesis.removeEventListener('voiceschanged', update);
   }, []);
-  const doko = game !== 'blackjack';
+  const doko = !game || game === 'doppelkopf';
   return (
     <>
       <Group title="Sounds" hint={game ? undefined : 'Karten, „du bist dran“ und Ergebnisse – in allen Spielen.'}>
@@ -456,7 +476,7 @@ function FxGroup({ title, keys, hint }: { title: string; keys: FxKey[]; hint?: s
   );
 }
 
-function FxTab({ game }: { game: 'doppelkopf' | 'blackjack' | null }) {
+function FxTab({ game }: { game: 'doppelkopf' | 'blackjack' | 'poker' | null }) {
   const reduced = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   return (
     <>
@@ -472,24 +492,25 @@ function FxTab({ game }: { game: 'doppelkopf' | 'blackjack' | null }) {
         </span>
       </div>
       <FxGroup title={game ? 'Darstellung' : 'Überall'} keys={FX_GENERAL} />
-      {game !== 'blackjack' && <FxGroup title="Doppelkopf" keys={FX_DOKO} />}
+      {(!game || game === 'doppelkopf') && <FxGroup title="Doppelkopf" keys={FX_DOKO} />}
     </>
   );
 }
 
-function ControlsTab({ game }: { game: 'doppelkopf' | 'blackjack' | null }) {
+function ControlsTab({ game }: { game: 'doppelkopf' | 'blackjack' | 'poker' | null }) {
   return (
     <>
       <p className="mb-4 px-1 text-xs text-white/50">
         Tippe auf eine Taste und drücke die neue. Entf löscht sie, Esc bricht ab. Ist die Taste schon vergeben, wird sie dort entfernt.
       </p>
-      {game !== 'blackjack' && <BindGroupBox title={game ? 'Tastatur' : 'Tastatur · Doppelkopf'} group="doppelkopf" />}
-      {game !== 'doppelkopf' && <BindGroupBox title={game ? 'Tastatur' : 'Tastatur · Blackjack'} group="blackjack" />}
-      <BindGroupBox title="Reaktionen" group="beide" hint={game ? undefined : 'In beiden Spielen'} />
+      {(!game || game === 'doppelkopf') && <BindGroupBox title={game ? 'Tastatur' : 'Tastatur · Doppelkopf'} group="doppelkopf" />}
+      {(!game || game === 'blackjack') && <BindGroupBox title={game ? 'Tastatur' : 'Tastatur · Blackjack'} group="blackjack" />}
+      {(!game || game === 'poker') && <BindGroupBox title={game ? 'Tastatur' : 'Tastatur · Poker'} group="poker" />}
+      <BindGroupBox title="Reaktionen" group="beide" hint={game ? undefined : 'In allen Spielen'} />
       <Group title="Feste Tasten">
         <KeyList items={FIXED} />
       </Group>
-      {game !== 'blackjack' && (
+      {(!game || game === 'doppelkopf') && (
         <Group title="Controller" hint="Xbox-, PlayStation- oder Switch-Controller per USB oder Bluetooth. Der Browser erkennt ihn nach dem ersten Knopfdruck. Gilt immer mit der Standardbelegung.">
           <KeyList items={PAD} />
         </Group>

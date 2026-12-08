@@ -5,9 +5,11 @@ import { faceOf, sumAugen } from './cards.ts';
 import type { GameState, Party } from './game.ts';
 import { SOLO_TYPES } from './settings.ts';
 import { BJ_ACHIEVEMENTS, BJ_TITLES } from '../blackjack/achievements.ts';
+import { PK_ACHIEVEMENTS, PK_TITLES } from '../poker/achievements.ts';
 
 /** Zu welchem Spiel ein Erfolg oder Titel gehört – Erfolgspunkte gelten nur im eigenen Spiel */
-export type GameKey = 'doppelkopf' | 'blackjack';
+export type GameKey = 'doppelkopf' | 'blackjack' | 'poker';
+export const GAME_KEYS: GameKey[] = ['doppelkopf', 'blackjack', 'poker'];
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic';
 
@@ -101,10 +103,10 @@ export const SPECIAL_ACHIEVEMENTS: AchievementDef[] = [
   ),
 ];
 
-export const ACHIEVEMENT_BY_KEY = new Map([...ACHIEVEMENTS, ...SPECIAL_ACHIEVEMENTS, ...BJ_ACHIEVEMENTS].map((a) => [a.key, a]));
+export const ACHIEVEMENT_BY_KEY = new Map([...ACHIEVEMENTS, ...SPECIAL_ACHIEVEMENTS, ...BJ_ACHIEVEMENTS, ...PK_ACHIEVEMENTS].map((a) => [a.key, a]));
 
 /** Erfolge eines Spiels (ohne Sonderabzeichen) */
-export const achievementsOf = (game: GameKey): AchievementDef[] => (game === 'blackjack' ? BJ_ACHIEVEMENTS : ACHIEVEMENTS);
+export const achievementsOf = (game: GameKey): AchievementDef[] => (game === 'blackjack' ? BJ_ACHIEVEMENTS : game === 'poker' ? PK_ACHIEVEMENTS : ACHIEVEMENTS);
 export const gameOfAchievement = (key: string): GameKey => ACHIEVEMENT_BY_KEY.get(key)?.game ?? 'doppelkopf';
 
 /** Punkte aller freigeschalteten Erfolge (mit Spiel: nur die Punkte dieses Spiels) */
@@ -345,16 +347,17 @@ export const TITLES: TitleDef[] = [
   { key: 'legende', name: 'Legende der Tafelrunde', cost: 400, rare: true },
 ];
 
-export const TITLE_BY_KEY = new Map([...TITLES, ...BJ_TITLES].map((t) => [t.key, t]));
-export const titlesOf = (game: GameKey): TitleDef[] => (game === 'blackjack' ? BJ_TITLES : TITLES);
+export const TITLE_BY_KEY = new Map([...TITLES, ...BJ_TITLES, ...PK_TITLES].map((t) => [t.key, t]));
+export const titlesOf = (game: GameKey): TitleDef[] => (game === 'blackjack' ? BJ_TITLES : game === 'poker' ? PK_TITLES : TITLES);
 
 /** Titel samt gewählter Form: „stichsammler“ oder „stichsammler:f“ */
-/** Season-Titel „season_champion_<dk|bj>_<n>“: Platz 1 einer Season, nicht käuflich */
+/** Season-Titel „season_champion_<dk|bj|pk>_<n>“: Platz 1 einer Season, nicht käuflich */
 export function seasonTitle(key: string): TitleDef | null {
-  const m = /^season_champion_(dk|bj)_(\d+)$/.exec(key);
+  const m = /^season_champion_(dk|bj|pk)_(\d+)$/.exec(key);
   if (!m) return null;
-  const game: GameKey = m[1] === 'bj' ? 'blackjack' : 'doppelkopf';
-  return { key, name: `${m[1] === 'bj' ? 'Blackjack' : 'Doko'}-Champion S${m[2]}`, cost: 0, rare: true, game };
+  const game: GameKey = m[1] === 'bj' ? 'blackjack' : m[1] === 'pk' ? 'poker' : 'doppelkopf';
+  const label = m[1] === 'bj' ? 'Blackjack' : m[1] === 'pk' ? 'Poker' : 'Doko';
+  return { key, name: `${label}-Champion S${m[2]}`, cost: 0, rare: true, game };
 }
 
 export function titleOf(key: string | null | undefined): { def: TitleDef; name: string; female: boolean } | null {

@@ -4,7 +4,12 @@ import { supabase } from './supabase';
 // Seasons: ein Monat je Season, Ranglistenpunkte je Spiel. Abgelaufene Seasons schließt
 // der erste Client ab, der vorbeikommt (settle_seasons ist idempotent).
 
-export type SeasonGame = 'doppelkopf' | 'blackjack';
+export type SeasonGame = 'doppelkopf' | 'blackjack' | 'poker';
+
+export const GAME_LABEL: Record<SeasonGame, string> = { doppelkopf: 'Doppelkopf', blackjack: 'Blackjack', poker: 'Poker' };
+/** Kurzform in Titeln, z. B. „Doko-Champion“ */
+export const GAME_SHORT: Record<SeasonGame, string> = { doppelkopf: 'Doko', blackjack: 'Blackjack', poker: 'Poker' };
+const GAME_CODE: Record<SeasonGame, string> = { doppelkopf: 'dk', blackjack: 'bj', poker: 'pk' };
 export type SeasonTier = 'champion' | 'podium' | 'top10' | 'teilnahme';
 
 export interface Season {
@@ -32,18 +37,19 @@ export interface SeasonReward {
   tier: SeasonTier;
 }
 
-export const MIN_PLAYED: Record<SeasonGame, number> = { doppelkopf: 5, blackjack: 20 };
+export const MIN_PLAYED: Record<SeasonGame, number> = { doppelkopf: 5, blackjack: 20, poker: 3 };
 export const UNIT: Record<SeasonGame, { points: string; played: string }> = {
   doppelkopf: { points: 'Punkte', played: 'Spiele' },
   blackjack: { points: 'Chips', played: 'Runden' },
+  poker: { points: 'Punkte', played: 'Turniere' },
 };
 
 export const TIER_LABEL: Record<SeasonTier, string> = { champion: 'Champion', podium: 'Podium', top10: 'Top 10', teilnahme: 'Dabei' };
 export const TIER_ICON: Record<SeasonTier, string> = { champion: 'Crown', podium: 'Trophy', top10: 'Medal', teilnahme: 'Star' };
 export const tierOf = (rank: number): SeasonTier => (rank === 1 ? 'champion' : rank <= 3 ? 'podium' : rank <= 10 ? 'top10' : 'teilnahme');
 /** Schlüssel des Season-Abzeichens (Sonderabzeichen) */
-export const seasonBadgeKey = (game: SeasonGame, season: number, tier: SeasonTier) => `season_${game === 'blackjack' ? 'bj' : 'dk'}_${season}_${tier}`;
-export const seasonTitleKey = (game: SeasonGame, season: number) => `season_champion_${game === 'blackjack' ? 'bj' : 'dk'}_${season}`;
+export const seasonBadgeKey = (game: SeasonGame, season: number, tier: SeasonTier) => `season_${GAME_CODE[game]}_${season}_${tier}`;
+export const seasonTitleKey = (game: SeasonGame, season: number) => `season_champion_${GAME_CODE[game]}_${season}`;
 
 let seasonsPromise: Promise<Season[]> | null = null;
 

@@ -30,6 +30,10 @@ import { BlackjackHome } from './pages/BlackjackHome';
 import { BlackjackLocalPage } from './pages/BlackjackLocalPage';
 import { BlackjackStatsPage } from './pages/BlackjackStatsPage';
 import { BlackjackTablePage } from './pages/BlackjackTablePage';
+import { PokerHome } from './pages/PokerHome';
+import { PokerLocalPage } from './pages/PokerLocalPage';
+import { PokerTablePage } from './pages/PokerTablePage';
+import { PokerStatsPage } from './pages/PokerStatsPage';
 import { AchievementsPage } from './pages/AchievementsPage';
 import { ProfileDialogHost } from './lib/profileDialog';
 import { TablePage } from './pages/TablePage';
@@ -123,6 +127,32 @@ export function App() {
                 element={
                   <RequireAuth>
                     <AchievementsPage game="blackjack" />
+                  </RequireAuth>
+                }
+              />
+              <Route path="/poker" element={<PokerHome />} />
+              <Route path="/poker/lokal" element={<PokerLocalPage />} />
+              <Route
+                path="/pk/:code"
+                element={
+                  <RequireAuth>
+                    <PokerTablePage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/poker/statistik"
+                element={
+                  <RequireAuth>
+                    <PokerStatsPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/poker/erfolge"
+                element={
+                  <RequireAuth>
+                    <AchievementsPage game="poker" />
                   </RequireAuth>
                 }
               />

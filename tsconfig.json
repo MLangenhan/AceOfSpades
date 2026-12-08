@@ -17,8 +17,9 @@
     "paths": {
       "@engine": ["./supabase/functions/_shared/engine/index.ts"],
       "@blackjack": ["./supabase/functions/_shared/blackjack/index.ts"],
+      "@poker": ["./supabase/functions/_shared/poker/index.ts"],
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src", "supabase/functions/_shared/engine", "supabase/functions/_shared/blackjack", "tests", "vite.config.ts"]
+  "include": ["src", "supabase/functions/_shared/engine", "supabase/functions/_shared/blackjack", "supabase/functions/_shared/poker", "tests", "vite.config.ts"]
 }

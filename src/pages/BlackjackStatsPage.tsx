@@ -302,7 +302,7 @@ export function BlackjackStatsPage() {
   );
 }
 
-function Kpi({ label, value, sub, cls = '', big }: { label: string; value: string; sub?: string; cls?: string; big?: boolean }) {
+export function Kpi({ label, value, sub, cls = '', big }: { label: string; value: string; sub?: string; cls?: string; big?: boolean }) {
   return (
     <div className="min-w-0">
       <div className="tag text-[10px] text-white/45">{label}</div>
@@ -338,7 +338,7 @@ function ResultBar({ wins, pushes, losses }: { wins: number; pushes: number; los
 }
 
 /** Kumulierter Gewinn über alle Runden; Linie mit Nulllinie, Fadenkreuz und Tooltip */
-function ChipCurve({ rows }: { rows: BjResultRow[] }) {
+export function ChipCurve({ rows, unit = 'Runde', units = 'Runden' }: { rows: { id: number; delta: number; created_at: string }[]; unit?: string; units?: string }) {
   const ref = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<number | null>(null);
   const pts = useMemo(() => {
@@ -347,7 +347,7 @@ function ChipCurve({ rows }: { rows: BjResultRow[] }) {
       .sort((x, y) => x.created_at.localeCompare(y.created_at) || x.id - y.id)
       .map((r) => ({ v: (sum += r.delta), d: r.delta, at: r.created_at }));
   }, [rows]);
-  if (pts.length < 2) return <p className="text-sm text-white/50">Ab zwei Runden gibt es hier eine Kurve.</p>;
+  if (pts.length < 2) return <p className="text-sm text-white/50">Ab zwei {units} gibt es hier eine Kurve.</p>;
   const W = 800;
   const H = 220;
   const P = { l: 52, r: 12, t: 12, b: 24 };
@@ -380,7 +380,7 @@ function ChipCurve({ rows }: { rows: BjResultRow[] }) {
         onPointerDown={move}
         onPointerLeave={() => setHover(null)}
         role="img"
-        aria-label={`Chipverlauf über ${pts.length} Runden, Endstand ${signed(last.v)}`}
+        aria-label={`Chipverlauf über ${pts.length} ${units}, Endstand ${signed(last.v)}`}
       >
         {ticks.map((v) => (
           <g key={v}>
@@ -391,10 +391,10 @@ function ChipCurve({ rows }: { rows: BjResultRow[] }) {
           </g>
         ))}
         <text x={P.l} y={H - 6} fontSize="11" fill="white" fillOpacity="0.45">
-          Runde 1
+          {unit} 1
         </text>
         <text x={W - P.r} y={H - 6} fontSize="11" textAnchor="end" fill="white" fillOpacity="0.45">
-          Runde {pts.length}
+          {unit} {pts.length}
         </text>
         <path d={d} fill="none" stroke="var(--color-gold-400)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
         {h && hover !== null && (
@@ -410,9 +410,9 @@ function ChipCurve({ rows }: { rows: BjResultRow[] }) {
           className="pointer-events-none absolute top-0 rounded-md border border-white/15 bg-black/80 px-2.5 py-1.5 text-xs tabular-nums shadow-lg"
           style={{ left: `${(x(hover) / W) * 100}%`, transform: `translateX(${hover > pts.length / 2 ? '-105%' : '5%'})` }}
         >
-          <div className="text-white/55">Runde {hover + 1} · {new Date(h.at).toLocaleDateString('de-DE')}</div>
+          <div className="text-white/55">{unit} {hover + 1} · {new Date(h.at).toLocaleDateString('de-DE')}</div>
           <div className="font-semibold">Gesamt {signed(h.v)}</div>
-          <div className={tone(h.d)}>Runde {signed(h.d)}</div>
+          <div className={tone(h.d)}>{unit} {signed(h.d)}</div>
         </div>
       )}
     </div>

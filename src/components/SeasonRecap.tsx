@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { seasonHue } from '../lib/cosmetics';
 import { openProfile } from '../lib/profileDialog';
-import { refreshSeasons, seasonTitleKey, type SeasonReward, TIER_LABEL, UNIT, useMyRewards, useSeasons } from '../lib/seasons';
+import { GAME_LABEL, GAME_SHORT, refreshSeasons, seasonTitleKey, type SeasonReward, TIER_LABEL, UNIT, useMyRewards, useSeasons } from '../lib/seasons';
 import { sound } from '../lib/sound';
 import { Confetti } from './Moments';
 import { Nametag } from './Nametag';
@@ -98,13 +98,13 @@ function Recap({ season, rewards, name, onClose }: { season: number; rewards: Se
   }, [best.tier, podium, onClose]);
 
   const perks = [
-    ...rewards.map((r) => ({ k: `badge-${r.game}`, label: `Abzeichen „${TIER_LABEL[r.tier]}“ · ${r.game === 'blackjack' ? 'Blackjack' : 'Doppelkopf'}`, node: <SeasonCoin season={season} tier={r.tier} size={26} /> })),
+    ...rewards.map((r) => ({ k: `badge-${r.game}`, label: `Abzeichen „${TIER_LABEL[r.tier]}“ · ${GAME_LABEL[r.game]}`, node: <SeasonCoin season={season} tier={r.tier} size={26} /> })),
     ...(podium
       ? [{ k: 'frame', label: `Season-${season}-Rahmen – gibt es nie wieder`, node: <Nametag name={name} frame={`season:${season}`} compact className="w-28" /> }]
       : []),
     ...champion.map((r) => ({
       k: `title-${r.game}`,
-      label: `Titel „${r.game === 'blackjack' ? 'Blackjack' : 'Doko'}-Champion S${season}“`,
+      label: `Titel „${GAME_SHORT[r.game]}-Champion S${season}“`,
       node: <TitleTag titleKey={seasonTitleKey(r.game, season)} />,
     })),
     ...(champion.length ? [{ k: 'crown', label: `Krone am Namen bis Ende der Season ${season + 1}`, node: <Nametag name={name} crown={champion.map((r) => r.game)} compact className="w-28" /> }] : []),
@@ -166,7 +166,7 @@ function Recap({ season, rewards, name, onClose }: { season: number; rewards: Se
         <div className="mt-6 flex flex-wrap justify-center gap-x-10 gap-y-3">
           {rewards.map((r, i) => (
             <motion.div key={r.game} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.8 + i * 0.25 }}>
-              <div className="tag text-[10px] text-white/50">{r.game === 'blackjack' ? 'Blackjack' : 'Doppelkopf'}</div>
+              <div className="tag text-[10px] text-white/50">{GAME_LABEL[r.game]}</div>
               <div className="display text-5xl uppercase">Platz {r.rank}</div>
               <div className="tag text-[10px] text-white/55 tabular-nums">
                 {TIER_LABEL[r.tier]} · {r.points > 0 ? '+' : ''}
