@@ -80,7 +80,7 @@ export function StatsContent({ inDialog }: { inDialog?: boolean }) {
         );
         return { table: t, totals, titles, games: gamesPerTable.get(t.id)?.size ?? 0 };
       })
-      .sort((a, b) => b.table.created_at.localeCompare(a.table.created_at));
+      .sort((a, b) => (b.table.last_played_at ?? b.table.created_at).localeCompare(a.table.last_played_at ?? a.table.created_at));
   }, [results, tables, recent]);
 
   return (
@@ -201,7 +201,7 @@ export function StatsContent({ inDialog }: { inDialog?: boolean }) {
                   data-cursor="Öffnen"
                   className="group grid grid-cols-[6.5rem_1fr] gap-x-4 gap-y-2 border-b border-white/[0.08] py-5 transition-colors hover:bg-white/[0.03] sm:grid-cols-[7rem_1fr_auto]"
                 >
-                  <span className="tag text-[11px] text-white/40">{new Date(table.created_at).toLocaleDateString('de-DE')}</span>
+                  <span className="tag text-[11px] text-white/40">{new Date(table.last_played_at ?? table.created_at).toLocaleDateString('de-DE')}</span>
                   <div className="min-w-0">
                     <div className="truncate text-lg font-medium transition-colors group-hover:text-gold-300">{table.name}</div>
                     <div className="mt-1 text-sm text-white/55">

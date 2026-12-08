@@ -58,7 +58,7 @@ export function HomePage() {
         .select('*, table_players(profiles(display_name))')
         .in('id', ids)
         .eq('game', 'doppelkopf')
-        .order('created_at', { ascending: false })
+        .order('last_played_at', { ascending: false })
         .limit(8);
       setRecent(
         (tables ?? []).map((t) => ({
@@ -191,7 +191,7 @@ export function HomePage() {
                     className="group grid grid-cols-[6.5rem_1fr_auto] items-baseline gap-4 border-b border-white/[0.08] py-4 transition-colors hover:bg-white/[0.03] sm:grid-cols-[7rem_1fr_1fr_auto]"
                   >
                     <span className="tag text-[11px] text-white/40">
-                      {new Date(t.created_at).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' })}
+                      {new Date(t.last_played_at ?? t.created_at).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' })}
                     </span>
                     <span className="truncate text-lg font-medium transition-colors group-hover:text-gold-300">{t.name}</span>
                     <span className="hidden truncate text-sm text-white/45 sm:block">{t.players.join(' · ')}</span>

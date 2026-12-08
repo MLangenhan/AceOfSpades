@@ -69,7 +69,7 @@ export function BlackjackHome() {
       setLeaders((top ?? []) as LeaderRow[]);
       const ids = (mine ?? []).map((m) => m.table_id as string);
       if (!ids.length) return setRecent([]);
-      const { data: tables } = await supabase.from('tables').select('*').in('id', ids).eq('game', 'blackjack').order('created_at', { ascending: false }).limit(6);
+      const { data: tables } = await supabase.from('tables').select('*').in('id', ids).eq('game', 'blackjack').order('last_played_at', { ascending: false }).limit(6);
       setRecent((tables ?? []) as TableRow[]);
     })();
   }, [session]);
@@ -208,7 +208,7 @@ export function BlackjackHome() {
                         to={`/bj/${t.code}`}
                         className="group grid grid-cols-[6.5rem_1fr_auto] items-baseline gap-4 border-b border-white/[0.08] py-3 transition-colors hover:bg-white/[0.03]"
                       >
-                        <span className="tag text-[11px] text-white/40">{new Date(t.created_at).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' })}</span>
+                        <span className="tag text-[11px] text-white/40">{new Date(t.last_played_at ?? t.created_at).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' })}</span>
                         <span className="truncate font-medium transition-colors group-hover:text-gold-300">
                           {MODE_LABEL[s.mode ?? 'table']} · {RULESET_LABEL[s.ruleset ?? 'freundlich']}
                         </span>

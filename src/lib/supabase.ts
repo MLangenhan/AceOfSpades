@@ -27,6 +27,8 @@ export interface TableRow {
   status: 'open' | 'closed';
   dealer_seat: number;
   created_at: string;
+  /** Zuletzt an diesem Tisch gespielt (Sortierung der Tischlisten) */
+  last_played_at?: string;
   /** Welches Spiel an diesem Tisch läuft */
   game?: 'doppelkopf' | 'blackjack';
 }
