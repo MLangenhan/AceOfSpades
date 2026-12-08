@@ -15,6 +15,7 @@ import { SaloonLab } from './pages/lab/SaloonLab';
 import { StormLab } from './pages/lab/StormLab';
 import { TableLab } from './pages/lab/TableLab';
 import { SpecialAchievementPop } from './lib/specialPop';
+import { SeasonRecap } from './components/SeasonRecap';
 import { usePrefs } from './lib/prefs';
 import { configureSound } from './lib/sound';
 import { Cursor } from './components/Cursor';
@@ -78,6 +79,7 @@ export function App() {
       <AuthProvider>
         <PersonalSync />
         <SpecialAchievementPop />
+        <SeasonRecap />
         <ToastProvider>
           {/* HashRouter, damit GitHub Pages bei Direktaufrufen keine 404 liefert */}
           <HashRouter>

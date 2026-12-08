@@ -1,4 +1,5 @@
 import { ACHIEVEMENTS } from '@engine';
+import { BJ_ACHIEVEMENTS } from '@blackjack';
 import { useCallback, useEffect, useState } from 'react';
 import { AchievementBanner } from '../components/AchievementBanner';
 import type { AchievementEvent } from './achievementFeed';
@@ -36,7 +37,9 @@ export function SpecialAchievementPop() {
   useEffect(() => {
     if (!uid) return;
     // Sonderabzeichen = alles, was nicht im normalen Erfolgs-Katalog steht
-    const catalog = new Set(ACHIEVEMENTS.map((a) => a.key));
+    // Season-Abzeichen zeigt die Season-Siegerehrung (SeasonRecap), Blackjack-Erfolge das Banner am Tisch
+    const catalog = new Set([...ACHIEVEMENTS, ...BJ_ACHIEVEMENTS].map((a) => a.key));
+    const isSeason = (k: string) => k.startsWith('season_');
     const enqueue = (keys: string[]) =>
       setQueue((q) => [...q, ...keys.filter((k) => !q.some((e) => e.key === k)).map((key) => ({ id: nextId++, userId: uid, key }))]);
     // Beim Laden: alles, was noch nicht gezeigt wurde
@@ -46,7 +49,7 @@ export function SpecialAchievementPop() {
       .eq('user_id', uid)
       .then(({ data }) => {
         const already = seen(uid);
-        const fresh = (data ?? []).map((r) => r.key as string).filter((k) => !catalog.has(k) && !already.includes(k));
+        const fresh = (data ?? []).map((r) => r.key as string).filter((k) => !catalog.has(k) && !isSeason(k) && !already.includes(k));
         // Kurz warten, bis die Seite steht – dann wirkt der Auftritt
         if (fresh.length) setTimeout(() => void loadSpecials().then(() => enqueue(fresh)), 1200);
       });
@@ -55,7 +58,7 @@ export function SpecialAchievementPop() {
       .channel(`special-pop:${uid}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'user_achievements', filter: `user_id=eq.${uid}` }, (p) => {
         const key = (p.new as { key?: string }).key;
-        if (key && !catalog.has(key)) void loadSpecials().then(() => enqueue([key]));
+        if (key && !catalog.has(key) && !isSeason(key)) void loadSpecials().then(() => enqueue([key]));
       })
       .subscribe();
     return () => {
