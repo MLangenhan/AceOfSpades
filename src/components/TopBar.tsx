@@ -78,7 +78,7 @@ export function TopBar({ children }: { children?: ReactNode }) {
           </button>
         </nav>
       ) : (
-        <Link to="/login" className="btn-ghost tag px-3 py-1.5 text-[11px]" data-tour="nav">
+        <Link to="/login" state={{ from: pathname }} className="btn-ghost tag px-3 py-1.5 text-[11px]" data-tour="nav">
           Anmelden
         </Link>
       )}

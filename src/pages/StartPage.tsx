@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../lib/auth';
+import { supabase } from '../lib/supabase';
 import { MODES } from './lab/modes';
 import { Motif, PANEL } from './lab/TitelLab';
 import { FilmGrain } from './lab/FakeFilm';
@@ -45,6 +47,7 @@ interface Spark { x: number; y: number; vx: number; vy: number; life: number; ma
 export function StartPage() {
   const [hover, setHover] = useState<number | null>(null);
   const navigate = useNavigate();
+  const { session, profile } = useAuth();
   // Browser-Tab: auf der Spielauswahl heißt die Seite wie die Sammlung, sonst wie das Spiel
   useEffect(() => {
     const prev = document.title;
@@ -445,12 +448,31 @@ export function StartPage() {
       {/* Kinobalken */}
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[5.5vh] bg-black animate-[barTop_1.6s_cubic-bezier(.7,0,.2,1)_both] transition-[height] duration-500" style={opening !== null ? { animation: 'none', height: 0 } : portrait ? { animation: 'barOpen 1.6s cubic-bezier(.7,0,.2,1) both' } : undefined} />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[5.5vh] bg-black animate-[barBot_1.6s_cubic-bezier(.7,0,.2,1)_both] transition-[height] duration-500" style={opening !== null ? { animation: 'none', height: 0 } : portrait ? { animation: 'barOpen 1.6s cubic-bezier(.7,0,.2,1) both' } : undefined} />
+      {/* Konto: ein Login für alle Spiele, oben rechts im Balken */}
+      <div
+        className="tag absolute top-0 right-0 z-30 flex h-[5.5vh] min-h-9 items-center gap-4 px-5 text-[11px] tracking-[0.3em] text-white/70 [text-shadow:0_1px_6px_rgba(0,0,0,.9)]"
+        style={{ animation: 'fadeIn 0.8s ease-out 1.3s both' }}
+      >
+        {session ? (
+          <>
+            <span className="hidden sm:inline">{profile?.display_name?.toUpperCase()}</span>
+            <button className="transition-colors hover:text-white" onClick={() => supabase.auth.signOut()}>
+              ABMELDEN
+            </button>
+          </>
+        ) : (
+          <Link to="/login" state={{ from: '/' }} className="transition-colors hover:text-white">
+            ANMELDEN
+          </Link>
+        )}
+      </div>
       <style>{`
         @keyframes cutIn { from { opacity: 0; transform: translateY(6%) } to { opacity: 1; transform: none } }
         @keyframes push { from { transform: scale(1) } to { transform: scale(1.035) translate(-0.4%, 0.3%) } }
         @keyframes barTop { from { height: 50vh } to { height: 5.5vh } }
         @keyframes barBot { from { height: 50vh } to { height: 5.5vh } }
         @keyframes barOpen { from { height: 50vh } to { height: 0 } }
+        @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
         @keyframes bob { 0%, 100% { transform: translateY(0) rotate(0deg) } 50% { transform: translateY(-7px) rotate(-1.2deg) } }
       `}</style>
     </div>
