@@ -4,6 +4,7 @@ import { GlobalStatsOverlay, statsTicker, useGlobalStats } from '../components/G
 import { SettingsDialog } from '../components/SettingsDialog';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
+import { openProfile } from '../lib/profileDialog';
 import { supabase } from '../lib/supabase';
 import { MODES } from './lab/modes';
 import { Motif, PANEL } from './lab/TitelLab';
@@ -467,9 +468,9 @@ export function StartPage() {
         </button>
         {session ? (
           <>
-            <Link to="/profil" className="hidden transition-colors hover:text-white sm:inline" title="Profil und Vitrine">
+            <button onClick={openProfile} className="hidden transition-colors hover:text-white sm:inline" title="Profil und Vitrine">
               {profile?.display_name?.toUpperCase()}
-            </Link>
+            </button>
             <button className="transition-colors hover:text-white" onClick={() => supabase.auth.signOut()}>
               ABMELDEN
             </button>

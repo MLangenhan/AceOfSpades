@@ -5,7 +5,7 @@ import { StatsContent } from './StatsContent';
 import { AchievementsContent } from '../pages/AchievementsPage';
 
 /** Statistik als Popup: im Spiel (auch gegen Bots) nachschauen, ohne den Tisch zu verlassen. */
-export function StatsDialog({ open, onClose, view = 'stats' }: { open: boolean; onClose: () => void; view?: 'stats' | 'achievements' }) {
+export function StatsDialog({ open, onClose, view = 'stats' }: { open: boolean; onClose: () => void; view?: 'stats' | 'achievements' | 'profile' }) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -37,14 +37,14 @@ export function StatsDialog({ open, onClose, view = 'stats' }: { open: boolean; 
             <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-2 sm:px-6">
               <button className="btn-ghost -ml-2 px-2 py-1.5" onClick={onClose} autoFocus>
                 <ArrowLeft className="size-4" />
-                Zurück zum Spiel
+                {view === 'profile' ? 'Zurück' : 'Zurück zum Spiel'}
               </button>
               <button className="btn-ghost p-1.5" onClick={onClose} aria-label="Schließen">
                 <X className="size-5" />
               </button>
             </div>
             <div className="overflow-y-auto px-4 pt-5 pb-10 sm:px-6">
-              {view === 'stats' ? <StatsContent inDialog /> : <AchievementsContent />}
+              {view === 'stats' ? <StatsContent inDialog /> : <AchievementsContent profilePage={view === 'profile'} />}
             </div>
           </motion.div>
         </motion.div>

@@ -27,7 +27,8 @@ import { BlackjackHome } from './pages/BlackjackHome';
 import { BlackjackLocalPage } from './pages/BlackjackLocalPage';
 import { BlackjackStatsPage } from './pages/BlackjackStatsPage';
 import { BlackjackTablePage } from './pages/BlackjackTablePage';
-import { AchievementsPage, ProfilePage } from './pages/AchievementsPage';
+import { AchievementsPage } from './pages/AchievementsPage';
+import { ProfileDialogHost } from './lib/profileDialog';
 import { TablePage } from './pages/TablePage';
 
 function GamepadSupport() {
@@ -80,6 +81,7 @@ export function App() {
         <ToastProvider>
           {/* HashRouter, damit GitHub Pages bei Direktaufrufen keine 404 liefert */}
           <HashRouter>
+            <ProfileDialogHost />
             <Routes>
               <Route path="/login" element={<LoginPage />} />
               <Route path="/uebung" element={<PracticePage />} />
@@ -143,14 +145,6 @@ export function App() {
                 element={
                   <RequireAuth>
                     <AchievementsPage />
-                  </RequireAuth>
-                }
-              />
-              <Route
-                path="/profil"
-                element={
-                  <RequireAuth>
-                    <ProfilePage />
                   </RequireAuth>
                 }
               />

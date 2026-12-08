@@ -16,6 +16,7 @@ import { Check, Lock, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { openProfile } from '../lib/profileDialog';
 import { AchievementBadge } from '../components/AchievementBadge';
 import { Nametag } from '../components/Nametag';
 import { TitleShop } from '../components/TitleShop';
@@ -223,9 +224,9 @@ export function AchievementsContent({ game = 'doppelkopf', profilePage = false }
           ) : (
             <p className="tag mt-1 text-[11px] text-white/50">
               {game === 'blackjack' ? 'Blackjack · Punkte gelten nur für Blackjack-Titel · ' : 'Doppelkopf · '}
-              <Link to="/profil" className="text-gold-300 hover:text-gold-400">
+              <button onClick={openProfile} className="text-gold-300 hover:text-gold-400">
                 Vitrine im Profil bearbeiten →
-              </Link>
+              </button>
             </p>
           )}
           {profilePage ? (
@@ -670,18 +671,6 @@ function Switch({ label, checked, onChange }: { label: string; checked: boolean;
       {label}
       <input type="checkbox" className="accent-gold-400" checked={checked} onChange={(e) => onChange(e.target.checked)} />
     </label>
-  );
-}
-
-/** Spielübergreifendes Profil: Vitrine, Rahmen, Avatar und Freischaltungen */
-export function ProfilePage() {
-  return (
-    <div className="felt min-h-full">
-      <TopBar />
-      <main className="mx-auto max-w-5xl px-4 pt-4 pb-20">
-        <AchievementsContent profilePage />
-      </main>
-    </div>
   );
 }
 
