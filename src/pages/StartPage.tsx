@@ -50,6 +50,16 @@ export function StartPage() {
   const hoverRef = useRef<number | null>(null);
   const litRef = useRef<number | null>(null);
   const flashRef = useRef(0);
+  // Übergang zu einem Spiel: sein Feld füllt den Bildschirm, das Licht wird gleichmäßig
+  const [opening, setOpening] = useState<number | null>(null);
+  // Hochformat (Handy): Bänder übereinander statt Felder nebeneinander
+  const [portrait, setPortrait] = useState(() => window.innerHeight > window.innerWidth);
+  useEffect(() => {
+    const on = () => setPortrait(window.innerHeight > window.innerWidth);
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+  const openRef = useRef(0);
   const burstRef = useRef<{ x: number; y: number } | null>(null);
   const mouseRef = useRef({ x: -999, y: -999 });
   // Leerlauf: ohne Maus wandert das Licht von Feld zu Feld und spielt dort das Motiv ab
@@ -125,11 +135,14 @@ export function StartPage() {
     let flick = 1;
     let raf = 0;
 
-    const coneAt = (u: number, v: number) => {
+    // Querformat: Licht fällt von oben. Hochformat: Bänder liegen übereinander, Licht kommt von links
+    // – dieselbe Rechnung mit vertauschten Achsen.
+    const coneCore = (u: number, v: number) => {
       const cx = cone.top + (cone.bot - cone.top) * v;
       const hw = (0.05 + 0.13 * v) * cone.width;
       return smooth(1.15, 0.15, Math.abs(u - cx) / hw);
     };
+    const coneAt = (x: number, y: number) => (H > W ? coneCore(y, x) : coneCore(x, y));
 
     const loop = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
@@ -158,6 +171,7 @@ export function StartPage() {
       }
       flashRef.current *= Math.exp(-dt * 3.2);
       const flash = flashRef.current;
+      const op = openRef.current;
       // Einblendung: aus dem Schwarz heraus überbelichten, dann setzen
       const intro = t < 2.4 ? smooth(0, 0.5, t) * (1 + 1.6 * Math.exp(-((t - 0.9) ** 2) / 0.06)) : 1;
 
@@ -170,7 +184,8 @@ export function StartPage() {
           const u = gx / (GW - 1);
           const c = coneAt(u, v) * cone.str * flick;
           const vig = 1 - 0.6 * ((u - 0.5) ** 2 * 1.3 + (v - 0.45) ** 2 * 1.1);
-          const L = Math.min(1, ((ambient + c * 0.7) * vig) * intro + flash);
+          const L0 = Math.min(1, ((ambient + c * 0.7) * vig) * intro + flash);
+          const L = L0 + (1 - L0) * op;
           const warm = Math.min(1, c * 1.2);
           const o = (gy * GW + gx) * 4;
           sd[o] = 255 * Math.min(1, L * (0.8 + 0.2 * warm));
@@ -180,7 +195,7 @@ export function StartPage() {
           // Dunst im Kegel, oben dichter (Projektor-Strahl)
           const haze = c * (0.32 - 0.16 * v) * intro;
           hd[o] = 255; hd[o + 1] = 205; hd[o + 2] = 150;
-          hd[o + 3] = 255 * Math.min(1, haze + flash * 0.9);
+          hd[o + 3] = 255 * Math.min(1, haze * (1 - op) + flash * 0.9);
         }
       }
       sLo.putImageData(sImg, 0, 0);
@@ -224,7 +239,7 @@ export function StartPage() {
         if (p.x < -0.02) p.x = 1.02; else if (p.x > 1.02) p.x = -0.02;
         if (p.y < -0.02) p.y = 1.02; else if (p.y > 1.02) p.y = -0.02;
         const c = coneAt(p.x, p.y) * cone.str;
-        const a = (0.04 + c * 0.95) * (0.6 + 0.4 * Math.sin(p.ph * 3)) * intro;
+        const a = (0.04 + c * 0.95) * (0.6 + 0.4 * Math.sin(p.ph * 3)) * intro * (1 - op * 0.7);
         if (a < 0.02) continue;
         const near = p.z > 0.93; // nah vor der Linse: groß und unscharf
         const s = near ? 14 + p.z * 18 : 1.2 + p.z * 4.5;
@@ -235,9 +250,10 @@ export function StartPage() {
       // Funken: steigen vom beleuchteten Motiv auf
       if (h !== null && Math.random() < dt * (chosen ? 22 : 12)) {
         const ax = panelAxis(h);
-        const v = 0.3 + Math.random() * 0.25;
+        const P = H > W;
+        const v = P ? 0.12 + Math.random() * 0.25 : 0.3 + Math.random() * 0.25;
         const u = ax.top + (ax.bot - ax.top) * v + (Math.random() - 0.5) * 0.09;
-        sparks.push({ x: u * W, y: v * H, vx: (Math.random() - 0.5) * 20, vy: -20 - Math.random() * 45, life: 0, max: 1.6 + Math.random() * 2.2, s: 2 + Math.random() * 4, warm: Math.random() < 0.8 });
+        sparks.push({ x: (P ? v : u) * W, y: (P ? u : v) * H, vx: (Math.random() - 0.5) * 20, vy: -20 - Math.random() * 45, life: 0, max: 1.6 + Math.random() * 2.2, s: 2 + Math.random() * 4, warm: Math.random() < 0.8 });
       }
       const bu = burstRef.current;
       if (bu) {
@@ -267,7 +283,7 @@ export function StartPage() {
 
       // Anamorpher Streifen dort, wo der Strahl ins Bild tritt
       const fy = H * 0.1, fx = cone.top * W;
-      const fa = 0.32 * cone.str * flick * intro;
+      const fa = H > W ? 0 : 0.32 * cone.str * flick * intro;
       lg.globalAlpha = fa;
       const fl = lg.createLinearGradient(0, 0, W, 0);
       const ft = Math.max(0.26, Math.min(0.74, cone.top));
@@ -301,8 +317,15 @@ export function StartPage() {
     const r = rootRef.current!.getBoundingClientRect();
     burstRef.current = { x: e.clientX - r.left, y: e.clientY - r.top };
     if (MODES[i].live) {
-      flashRef.current = 1.4;
-      setTimeout(() => navigate('/doppelkopf'), 550);
+      if (opening !== null) return;
+      setOpening(i);
+      const t0 = performance.now();
+      const ramp = () => {
+        openRef.current = Math.min(1, (performance.now() - t0) / 500);
+        if (openRef.current < 1) requestAnimationFrame(ramp);
+      };
+      requestAnimationFrame(ramp);
+      setTimeout(() => navigate('/doppelkopf', { state: { kino: true } }), 720);
     } else flashRef.current = 0.35;
   };
 
@@ -323,6 +346,8 @@ export function StartPage() {
             const r0 = i === 3 ? 110 : B[i + 1];
             const on = lit === i;
             const dim = lit !== null && !on;
+            const open = opening === i;
+            const mid = i === 0 ? 13 : (B[i] + B[i + 1]) / 2;
             return (
               <button
                 key={m.key}
@@ -334,21 +359,29 @@ export function StartPage() {
                 className="absolute inset-0 outline-none"
                 style={{
                   background: c.bg,
-                  clipPath: `polygon(${l0 + S}% 0, ${r0 + S}% 0, ${r0 - S}% 100%, ${l0 - S}% 100%)`,
+                  clipPath: portrait
+                    ? open
+                      ? 'polygon(0 -10%, 100% -10%, 100% 110%, 0 110%)'
+                      : `polygon(0 ${l0 + S}%, 100% ${l0 - S}%, 100% ${r0 - S}%, 0 ${r0 + S}%)`
+                    : open
+                      ? 'polygon(-10% 0, 110% 0, 110% 100%, -10% 100%)'
+                      : `polygon(${l0 + S}% 0, ${r0 + S}% 0, ${r0 - S}% 100%, ${l0 - S}% 100%)`,
                   animation: `cutIn 0.5s steps(4) ${0.5 + i * 0.18}s both`,
-                  filter: dim ? 'saturate(0.7)' : 'none',
-                  transition: 'filter .8s',
+                  filter: dim && !open ? 'saturate(0.7)' : 'none',
+                  zIndex: open ? 5 : undefined,
+                  transition: 'filter .8s, clip-path .6s cubic-bezier(.7,0,.2,1)',
                 }}
               >
                 <svg
                   viewBox="0 0 200 300"
-                  className="absolute top-[12%] h-[56%]"
+                  className={portrait ? 'absolute h-[17%]' : 'absolute top-[12%] h-[56%]'}
                   style={{
-                    left: `${i === 0 ? 13 : (B[i] + B[i + 1]) / 2}%`,
+                    ...(portrait ? { left: '24%', top: `${mid + 2}%` } : { left: `${mid}%` }),
                     overflow: 'visible',
-                    transform: `translate(calc(-50% + var(--px, 0) * ${on ? 18 : 8}px), calc(var(--py, 0) * ${on ? 12 : 5}px))`,
+                    transform: `translate(calc(-50% + var(--px, 0) * ${on ? 18 : 8}px), calc(${portrait ? '-50%' : '0px'} + var(--py, 0) * ${on ? 12 : 5}px))`,
                     filter: `drop-shadow(${on ? 6 : 3}px ${on ? 22 : 9}px ${on ? 14 : 5}px rgba(0,0,0,${on ? 0.55 : 0.4}))`,
-                    transition: 'filter .6s',
+                    opacity: open ? 0 : 1,
+                    transition: 'filter .6s, opacity .35s',
                   }}
                 >
                   <g style={{ animation: `bob ${5 + i * 0.6}s ease-in-out ${-i * 1.3}s infinite`, transformBox: 'fill-box', transformOrigin: 'center' }}>
@@ -356,15 +389,22 @@ export function StartPage() {
                   </g>
                 </svg>
                 <div
-                  className="absolute bottom-[9%] text-center"
-                  style={{ left: `${i === 0 ? 11 : (B[i] + B[i + 1]) / 2 - 3}%`, transform: 'translateX(-50%)', color: c.fg }}
+                  className={portrait ? 'absolute text-center' : 'absolute bottom-[9%] text-center'}
+                  style={{
+                    ...(portrait
+                      ? { left: '66%', top: `${mid - 1}%`, transform: 'translate(-50%, -50%)' }
+                      : { left: `${i === 0 ? 11 : mid - 3}%`, transform: 'translateX(-50%)' }),
+                    color: c.fg,
+                    opacity: open ? 0 : 1,
+                    transition: 'opacity .35s',
+                  }}
                 >
                   <div
                     className="leading-[0.85] transition-transform duration-300"
                     style={{
                       fontFamily: '"Big Shoulders Display", sans-serif',
                       fontWeight: 800,
-                      fontSize: 'clamp(2rem,4vw,4.6rem)',
+                      fontSize: portrait ? 'clamp(1.9rem,10vw,3.4rem)' : 'clamp(2rem,4vw,4.6rem)',
                       textTransform: 'uppercase',
                       transform: on ? 'scale(1.08) rotate(-2deg)' : 'none',
                       filter: `drop-shadow(2px ${on ? 10 : 4}px ${on ? 8 : 3}px rgba(0,0,0,.45))`,
@@ -394,8 +434,8 @@ export function StartPage() {
       <FilmGrain opacity={0.16} />
 
       {/* Kinobalken */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[5.5vh] bg-black animate-[barTop_1.6s_cubic-bezier(.7,0,.2,1)_both]" />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[5.5vh] bg-black animate-[barBot_1.6s_cubic-bezier(.7,0,.2,1)_both]" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[5.5vh] bg-black animate-[barTop_1.6s_cubic-bezier(.7,0,.2,1)_both] transition-[height] duration-500" style={opening !== null || portrait ? { animation: 'none', height: 0 } : undefined} />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[5.5vh] bg-black animate-[barBot_1.6s_cubic-bezier(.7,0,.2,1)_both] transition-[height] duration-500" style={opening !== null || portrait ? { animation: 'none', height: 0 } : undefined} />
       <style>{`
         @keyframes cutIn { from { opacity: 0; transform: translateY(6%) } to { opacity: 1; transform: none } }
         @keyframes push { from { transform: scale(1) } to { transform: scale(1.035) translate(-0.4%, 0.3%) } }
