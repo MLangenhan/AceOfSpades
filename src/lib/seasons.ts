@@ -4,12 +4,12 @@ import { supabase } from './supabase';
 // Seasons: ein Monat je Season, Ranglistenpunkte je Spiel. Abgelaufene Seasons schließt
 // der erste Client ab, der vorbeikommt (settle_seasons ist idempotent).
 
-export type SeasonGame = 'doppelkopf' | 'blackjack' | 'poker';
+export type SeasonGame = 'doppelkopf' | 'blackjack' | 'poker' | 'quizpoker';
 
-export const GAME_LABEL: Record<SeasonGame, string> = { doppelkopf: 'Doppelkopf', blackjack: 'Blackjack', poker: 'Poker' };
+export const GAME_LABEL: Record<SeasonGame, string> = { doppelkopf: 'Doppelkopf', blackjack: 'Blackjack', poker: 'Poker', quizpoker: 'Quiz-Poker' };
 /** Kurzform in Titeln, z. B. „Doko-Champion“ */
-export const GAME_SHORT: Record<SeasonGame, string> = { doppelkopf: 'Doko', blackjack: 'Blackjack', poker: 'Poker' };
-const GAME_CODE: Record<SeasonGame, string> = { doppelkopf: 'dk', blackjack: 'bj', poker: 'pk' };
+export const GAME_SHORT: Record<SeasonGame, string> = { doppelkopf: 'Doko', blackjack: 'Blackjack', poker: 'Poker', quizpoker: 'Quiz-Poker' };
+const GAME_CODE: Record<SeasonGame, string> = { doppelkopf: 'dk', blackjack: 'bj', poker: 'pk', quizpoker: 'qp' };
 export type SeasonTier = 'champion' | 'podium' | 'top10' | 'teilnahme';
 
 export interface Season {
@@ -37,11 +37,12 @@ export interface SeasonReward {
   tier: SeasonTier;
 }
 
-export const MIN_PLAYED: Record<SeasonGame, number> = { doppelkopf: 5, blackjack: 20, poker: 3 };
+export const MIN_PLAYED: Record<SeasonGame, number> = { doppelkopf: 5, blackjack: 20, poker: 3, quizpoker: 3 };
 export const UNIT: Record<SeasonGame, { points: string; played: string }> = {
   doppelkopf: { points: 'Punkte', played: 'Spiele' },
   blackjack: { points: 'Chips', played: 'Runden' },
   poker: { points: 'Punkte', played: 'Turniere' },
+  quizpoker: { points: 'Punkte', played: 'Spiele' },
 };
 
 export const TIER_LABEL: Record<SeasonTier, string> = { champion: 'Champion', podium: 'Podium', top10: 'Top 10', teilnahme: 'Dabei' };

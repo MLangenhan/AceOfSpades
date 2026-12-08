@@ -46,3 +46,4 @@ jobs:
           supabase functions deploy game --remote="$PROJECT_REF" --use-api --yes
           supabase functions deploy blackjack --remote="$PROJECT_REF" --use-api --yes
           supabase functions deploy poker --remote="$PROJECT_REF" --use-api --yes
+          supabase functions deploy quizpoker --remote="$PROJECT_REF" --use-api --yes
