@@ -64,6 +64,8 @@ export interface Prefs {
   camera: boolean;
   /** Blackjack: Strategie-Trainer zeigt den besten Zug laut Basisstrategie */
   bjTrainer: boolean;
+  /** Blackjack: Trainer begründet den Zug mit Wahrscheinlichkeiten und Erwartungswerten */
+  bjExplain: boolean;
 }
 
 const ALL_FX = Object.keys(FX_LABELS) as FxKey[];
@@ -89,6 +91,7 @@ const DEFAULTS: Prefs = {
   voiceName: '',
   camera: true,
   bjTrainer: false,
+  bjExplain: false,
 };
 const KEY = 'doko:prefs';
 

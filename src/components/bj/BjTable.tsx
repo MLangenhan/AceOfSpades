@@ -22,7 +22,9 @@ import {
 import { Landmark, Lightbulb } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { usePrefs } from '../../lib/prefs';
+import { bjMath, explainMove, fmtEv } from '../../lib/bjMath';
+import { getPrefs, usePrefs } from '../../lib/prefs';
+import { REACTION_KINDS, type ReactionKind, type ShownReaction } from '../../lib/reactions';
 import { sound } from '../../lib/sound';
 import { PlayingCard } from '../PlayingCard';
 import { Seat } from '../Seat';
@@ -108,6 +110,7 @@ export function BjTable({
   sheetAction,
   overlay,
   banner,
+  reactions,
 }: {
   state: BjState;
   me: string;
@@ -127,6 +130,8 @@ export function BjTable({
   overlay?: ReactNode;
   /** Über der Steuerung, z. B. Wartehinweis */
   banner?: ReactNode;
+  /** Emotes und Soundboard wie bei Doppelkopf */
+  reactions?: { shown: Record<string, ShownReaction>; send: (k: ReactionKind) => void; sendSound?: (idx: number) => void };
 }) {
   const vp = useViewport();
   const [prefs] = usePrefs();
@@ -136,6 +141,11 @@ export function BjTable({
   const myTurn = legal.length > 0;
   const activeHand = myTurn && state.turn ? mine!.hands[state.turn.hand] : null;
   const tip = prefs.bjTrainer && activeHand ? recommend(activeHand.cards, state.dealer[0], state.rules, legal) : null;
+  const math = useMemo(
+    () => (tip && prefs.bjExplain && activeHand ? bjMath(activeHand.cards, state.dealer[0], state.rules, legal) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [tip, prefs.bjExplain, activeHand?.cards.join(), state.dealer[0], legal.join()],
+  );
   const solo = state.seats.length === 1;
   const now = useNow(state.phase === 'playing');
 
@@ -183,6 +193,13 @@ export function BjTable({
     const on = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key.toUpperCase();
+      // Ziffern: Soundboard-Taste oder Reaktion 1–4
+      if (reactions && /^[0-9]$/.test(k)) {
+        const bound = getPrefs().soundHotkeys[(Number(k) + 9) % 10];
+        if (bound !== null && bound !== undefined) reactions.sendSound?.(bound);
+        else if (Number(k) >= 1 && Number(k) <= 4) reactions.send(REACTION_KINDS[Number(k) - 1]);
+        return;
+      }
       if (myTurn) {
         const a = ORDER.find((x) => KEYS[x] === k);
         if (a) play(a);
@@ -259,6 +276,7 @@ export function BjTable({
         profileId={compact ? null : p?.profileId}
         plate={plate && !compact}
         status={seatStatus(uid)}
+        reaction={reactions?.shown[uid]}
       />
     );
   };
@@ -376,11 +394,12 @@ export function BjTable({
           {/* Steuerung */}
           <div className="relative z-10 mt-3 flex w-full max-w-2xl flex-col items-center gap-2">
             {banner}
-            {tip && (
+            {tip && !math && (
               <span className="tag flex items-center gap-1.5 rounded-full bg-gold-400/15 px-3 py-1 text-[10px] text-gold-200 ring-1 ring-gold-400/30">
                 <Lightbulb className="size-3.5" /> Trainer: {ACTION_NAME[tip]}
               </span>
             )}
+            {tip && math && activeHand && <TrainerExplain tip={tip} math={math} cards={activeHand.cards} decks={state.rules.decks} />}
             <div className="panel flex min-h-[72px] w-full flex-wrap items-center justify-center gap-2 p-3 sm:gap-3">
               {myTurn ? (
                 ORDER.filter((a) => a !== 'surrender' || state.rules.surrender).map((a) => {
@@ -807,5 +826,47 @@ function Scoreboard({ state, me, nameOf }: { state: BjState; me: string; nameOf:
         )}
       </div>
     </div>
+  );
+}
+
+/** Trainer mit Begründung: Wahrscheinlichkeiten und Erwartungswert je Zug */
+function TrainerExplain({ tip, math, cards, decks }: { tip: BjAction; math: ReturnType<typeof bjMath>; cards: BjCard[]; decks: number }) {
+  const rows = ORDER.filter((a) => math.ev[a] !== undefined);
+  return (
+    <motion.div
+      key={`${tip}-${cards.join()}`}
+      initial={{ opacity: 0, y: 4 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="w-full rounded-xl bg-felt-950/80 p-3 text-left ring-1 ring-gold-400/30 backdrop-blur-sm"
+    >
+      <div className="flex items-center gap-2">
+        <Lightbulb className="size-4 shrink-0 text-gold-300" />
+        <span className="text-sm font-semibold text-gold-200">Trainer: {ACTION_NAME[tip]}</span>
+        <span className="tag ml-auto text-[9px] text-white/40">
+          Bank überkauft {Math.round(math.dealerBust)} % · du bei Karte {Math.round(math.playerBust)} %
+        </span>
+      </div>
+      <p className="mt-1.5 text-[13px] leading-snug text-white/80">{explainMove(tip, math, cards)}</p>
+      <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Erwartungswert je Zug">
+        {rows.map((a) => {
+          const v = math.ev[a]!;
+          const best = a === math.best;
+          return (
+            <span
+              key={a}
+              className={`tag flex items-baseline gap-1.5 rounded-md px-2 py-1 text-[10px] tabular-nums ${best ? 'bg-gold-400/20 text-gold-100 ring-1 ring-gold-400/50' : 'bg-white/[0.06] text-white/60'}`}
+              title={`Im Schnitt ${v >= 0 ? 'gewinnst' : 'verlierst'} du ${Math.abs(Math.round(v * 100))} Chips je 100 Chips Einsatz`}
+            >
+              {ACTION_NAME[a]}
+              <b className="text-[12px]">{fmtEv(v)}</b>
+            </span>
+          );
+        })}
+      </div>
+      <p className="mt-2 text-[10px] leading-snug text-white/40">
+        Erwartungswert = was der Zug im Schnitt bringt, gemessen am Einsatz (−0,50 heißt: auf Dauer 50 Chips Verlust je 100 Einsatz). Gerechnet mit unendlich vielen Karten; die Bank hat keinen Blackjack. Die Basisstrategie ist
+        auf {decks === 1 ? 'ein Kartenspiel' : `${decks} Kartenspiele`} abgestimmt – bei sehr knappen Fällen kann der beste Wert deshalb leicht vom Tipp abweichen.
+      </p>
+    </motion.div>
   );
 }

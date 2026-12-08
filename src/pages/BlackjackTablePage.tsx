@@ -1,3 +1,5 @@
+import { useReactions } from '../lib/reactions';
+import { ReactionPicker, Soundboard } from '../components/Reactions';
 import { MODE_LABEL, normalizeBjSettings, RULESET_LABEL } from '@blackjack';
 import { Copy, LogOut } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -22,6 +24,7 @@ export function BlackjackTablePage() {
   const camera = useCamera();
   const { remotes, online } = useVideoMesh(t.table?.id, t.me, camera.stream);
   const feed = useAchievementFeed(t.table?.id ?? null);
+  const reactions = useReactions(t.table?.id ?? null, t.me);
   const [busy, setBusy] = useState(false);
 
   const othersHere = t.members.some((m) => m.user_id !== t.me);
@@ -124,6 +127,9 @@ export function BlackjackTablePage() {
         </button>
       )}
       <span className="flex-1" />
+      {/* Emotes und Soundboard wie bei Doppelkopf */}
+      <ReactionPicker onReact={reactions.send} />
+      <Soundboard onPlay={reactions.sendSound} />
       {othersHere && <CameraButton camera={camera} compact />}
       <button className="btn-ghost p-2" onClick={leave} title="Tisch verlassen" aria-label="Tisch verlassen" disabled={busy}>
         <LogOut className="size-4" />
@@ -175,6 +181,7 @@ export function BlackjackTablePage() {
         onDeal={() => run((id) => bjApi.deal(id))}
         onNudge={() => run((id) => bjApi.nudge(id))}
         onReset={() => run((id) => bjApi.reset(id))}
+        reactions={reactions}
         sheetAction={
           isHost && t.state.phase !== 'playing' && settings.mode !== 'tournament' && settings.mode !== 'duel' ? (
             <button

@@ -55,6 +55,16 @@ export function StartPage() {
   const stats = useGlobalStats();
   const [statsOpen, setStatsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // Breite der Konto-Leiste oben rechts: dort endet das obere Laufband
+  const accountRef = useRef<HTMLDivElement>(null);
+  const [accountW, setAccountW] = useState(260);
+  useEffect(() => {
+    const el = accountRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setAccountW(el.offsetWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   // Browser-Tab: auf der Spielauswahl heißt die Seite wie die Sammlung, sonst wie das Spiel
   useEffect(() => {
     const prev = document.title;
@@ -455,8 +465,38 @@ export function StartPage() {
       {/* Kinobalken */}
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[5.5vh] bg-black animate-[barTop_1.6s_cubic-bezier(.7,0,.2,1)_both] transition-[height] duration-500" style={opening !== null ? { animation: 'none', height: 0 } : portrait ? { animation: 'barOpen 1.6s cubic-bezier(.7,0,.2,1) both' } : undefined} />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[5.5vh] bg-black animate-[barBot_1.6s_cubic-bezier(.7,0,.2,1)_both] transition-[height] duration-500" style={opening !== null ? { animation: 'none', height: 0 } : portrait ? { animation: 'barOpen 1.6s cubic-bezier(.7,0,.2,1) both' } : undefined} />
+      {/* Laufband oben: blendet vor Zahlen, Einstellungen und Konto aus */}
+      {stats && opening === null && (
+        <div
+          className="tag pointer-events-none absolute top-0 left-0 z-20 flex h-[5.5vh] min-h-9 items-center overflow-hidden text-[10px] tracking-[0.3em] text-white/55 [text-shadow:0_1px_6px_rgba(0,0,0,.9)]"
+          style={{
+            right: accountW,
+            animation: 'fadeIn 0.8s ease-out 1.5s both',
+            maskImage: 'linear-gradient(to right, transparent, #000 4%, #000 80%, transparent)',
+            WebkitMaskImage: 'linear-gradient(to right, transparent, #000 4%, #000 80%, transparent)',
+          }}
+          aria-hidden
+        >
+          <span className="flex shrink-0 animate-[ticker_70s_linear_infinite_reverse] gap-12 whitespace-nowrap pr-12">
+            {[0, 1].map((k) => (
+              <span key={k} className="flex gap-12">
+                {statsTicker(stats)
+                  .slice()
+                  .reverse()
+                  .map((t) => (
+                    <span key={t}>
+                      <span className="mr-3 text-gold-400">♠</span>
+                      {t.toUpperCase()}
+                    </span>
+                  ))}
+              </span>
+            ))}
+          </span>
+        </div>
+      )}
       {/* Konto: ein Login für alle Spiele, oben rechts im Balken */}
       <div
+        ref={accountRef}
         className="tag absolute top-0 right-0 z-30 flex h-[5.5vh] min-h-9 items-center gap-4 px-5 text-[11px] tracking-[0.3em] text-white/70 [text-shadow:0_1px_6px_rgba(0,0,0,.9)]"
         style={{ animation: 'fadeIn 0.8s ease-out 1.3s both' }}
       >

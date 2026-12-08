@@ -28,6 +28,8 @@ const PAD: [string[], string][] = [
 ];
 
 const BJ_KEYS: [string[], string][] = [
+  [['1', '2', '3', '4'], 'Reaktion: Applaus, Autsch, Glück gehabt, Hmm'],
+  [['1', '…', '0'], 'Soundboard-Sound, wenn die Taste belegt ist'],
   [['H'], 'Karte'],
   [['S'], 'Halten'],
   [['D'], 'Verdoppeln'],
@@ -298,6 +300,15 @@ function BlackjackTab({ inGame }: { inGame: boolean }) {
         label="Strategie-Trainer"
         hint="Hebt den besten Zug laut Basisstrategie hervor und meldet Abweichungen. Zählt weiter für Statistik und Erfolge."
       />
+      <Toggle
+        checked={prefs.bjTrainer && prefs.bjExplain}
+        onChange={(v) => {
+          setPref('bjExplain', v);
+          if (v) setPref('bjTrainer', true);
+        }}
+        label="Trainer erklärt mit Mathematik"
+        hint="Begründet jeden empfohlenen Zug: Wie oft sich die Bank überkauft, wie oft du dich überkaufst und was jeder Zug im Schnitt bringt (Erwartungswert)."
+      />
     </Group>
     {inGame && <CameraGroup />}
     </>
@@ -376,8 +387,7 @@ function SoundTab({ game }: { game: 'doppelkopf' | 'blackjack' | null }) {
           )}
         </Group>
       )}
-      {doko && (
-        <Group title="Soundboard" hint="Doppelkopf-Tisch: belegte Tasten spielen den Sound ab – auf 1–4 statt der Reaktion.">
+        <Group title="Soundboard" hint="Am Tisch: belegte Tasten spielen den Sound ab – auf 1–4 statt der Reaktion.">
           <Row label="Lautstärke">
             <input
               type="range"
@@ -416,7 +426,6 @@ function SoundTab({ game }: { game: 'doppelkopf' | 'blackjack' | null }) {
             ))}
           </div>
         </Group>
-      )}
     </>
   );
 }

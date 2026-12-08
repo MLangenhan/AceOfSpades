@@ -1,3 +1,5 @@
+import { useReactions } from '../lib/reactions';
+import { ReactionPicker, Soundboard } from '../components/Reactions';
 import { act, type BjState, createTable, placeBet, publicBj, type RuleSet, RULESET_LABEL } from '@blackjack';
 import { useEffect, useMemo, useState } from 'react';
 import { BjTable, type BjPlayer } from '../components/bj/BjTable';
@@ -76,6 +78,8 @@ export function BlackjackLocalPage() {
 
   // Wie online: die verdeckte Karte der Bank bleibt verdeckt, bis die Bank dran ist
   const view = useMemo(() => publicBj(state), [state]);
+  // Emotes und Soundboard: hier nur lokal sichtbar
+  const reactions = useReactions(null, ME);
   const between = state.phase !== 'playing';
   const other: RuleSet = state.settings.ruleset === 'freundlich' ? 'casino' : 'freundlich';
 
@@ -83,6 +87,9 @@ export function BlackjackLocalPage() {
     <div className="flex h-full flex-col">
       <TopBar game="blackjack">
         <span className="tag hidden truncate text-[11px] text-white/55 md:inline">Lokal gegen die Bank · zählt nicht für Statistik</span>
+        <span className="flex-1" />
+        <ReactionPicker onReact={reactions.send} />
+        <Soundboard onPlay={reactions.sendSound} />
       </TopBar>
       <BjTable
         state={view}
@@ -94,6 +101,7 @@ export function BlackjackLocalPage() {
         onBet={(amount) => run(() => placeBet(state, 0, amount))}
         onAction={(a) => run(() => act(state, 0, a))}
         onReset={() => fresh(state.settings.ruleset)}
+        reactions={reactions}
         sheetAction={
           confirm ? (
             <span className="flex items-center gap-1">
