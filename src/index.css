@@ -50,7 +50,7 @@ body {
 }
 
 /* Spielfläche: flach, nur ein ganz leichter Lichtkegel zur Mitte */
-/* Seiten im Kartenhaus-Look (Startseite, Doppelkopf-Start): warmes Dunkel statt Filz */
+/* Seiten im Look der Startseite (Startseite, Doppelkopf-Start): warmes Dunkel statt Filz */
 .kino-page {
   background: radial-gradient(ellipse 90% 60% at 50% 0%, #2a1d16, #14100c 65%);
 }

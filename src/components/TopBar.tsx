@@ -1,7 +1,8 @@
-import { BarChart3, LogOut, Settings, Trophy } from 'lucide-react';
+import { BarChart3, ChevronLeft, LogOut, Settings, Trophy } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
+import { useBackToStart } from './KinoTransition';
 import { supabase } from '../lib/supabase';
 import { SettingsDialog } from './SettingsDialog';
 import { StatsDialog } from './StatsDialog';
@@ -13,6 +14,7 @@ export function TopBar({ children }: { children?: ReactNode }) {
   const [achievementsOpen, setAchievementsOpen] = useState(false);
   // Im Spiel öffnet die Statistik als Popup, damit man nicht vom Tisch weg muss
   const { pathname } = useLocation();
+  const back = useBackToStart();
   const inGame = pathname.startsWith('/t/') || pathname.startsWith('/uebung');
   const statsClass = 'btn-ghost tag p-2 text-[11px] sm:px-3 sm:py-1.5';
   const statsLabel = (
@@ -23,11 +25,13 @@ export function TopBar({ children }: { children?: ReactNode }) {
   );
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 px-3 sm:gap-3 sm:px-4">
-      {/* Kartenhaus / Doppelkopf: zurück zur Spielauswahl oder zur Doppelkopf-Startseite */}
+      {/* Ace of Spades / Doppelkopf: zurück zur Spielauswahl oder zur Doppelkopf-Startseite */}
       <nav className="flex items-center gap-2 text-white" aria-label="Bereich">
-        <Link to="/" className="tag hidden text-[11px] tracking-[0.3em] text-white/60 transition-colors hover:text-white sm:inline" title="Zur Spielauswahl">
-          KARTENHAUS
+        <Link to="/" onClick={back.go} className="flex items-center text-white/60 transition-colors hover:text-white" title="Zur Spielauswahl" aria-label="Zur Spielauswahl">
+          <ChevronLeft className="size-5 sm:hidden" />
+          <span className="tag hidden text-[11px] tracking-[0.3em] sm:inline">ACE OF SPADES</span>
         </Link>
+        {back.overlay}
         <span className="hidden text-white/30 sm:inline">/</span>
         <Link to="/doppelkopf" className="flex items-center gap-2" data-tour="home">
           <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="Doppelkopf" className="h-6 w-6 sm:hidden" />

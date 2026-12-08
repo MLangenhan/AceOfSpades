@@ -32,7 +32,7 @@ export function HomePage() {
   const { profile, session } = useAuth();
   const effects = useFx('scene');
   const navigate = useNavigate();
-  // Von der Kartenhaus-Startseite kommend läuft der Übergang (rotes Feld zieht sich zurück)
+  // Von der Startseite (Ace of Spades) kommend läuft der Übergang (rotes Feld zieht sich zurück)
   const location = useLocation();
   const [kino] = useState(() => Boolean((location.state as { kino?: boolean } | null)?.kino));
   const toast = useToast();
