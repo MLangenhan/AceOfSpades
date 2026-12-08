@@ -351,7 +351,7 @@ export const TITLE_BY_KEY = new Map([...TITLES, ...BJ_TITLES, ...PK_TITLES].map(
 export const titlesOf = (game: GameKey): TitleDef[] => (game === 'blackjack' ? BJ_TITLES : game === 'poker' ? PK_TITLES : TITLES);
 
 /** Titel samt gewählter Form: „stichsammler“ oder „stichsammler:f“ */
-/** Season-Titel „season_champion_<dk|bj>_<n>“: Platz 1 einer Season, nicht käuflich */
+/** Season-Titel „season_champion_<dk|bj|pk>_<n>“: Platz 1 einer Season, nicht käuflich */
 export function seasonTitle(key: string): TitleDef | null {
   const m = /^season_champion_(dk|bj|pk)_(\d+)$/.exec(key);
   if (!m) return null;

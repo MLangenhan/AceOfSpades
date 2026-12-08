@@ -4,6 +4,7 @@ import {
   type AchievementDef,
   achievementPoints,
   achievementProgress,
+  GAME_KEYS,
   type GameKey,
   gameOfAchievement,
   RARITIES,
@@ -12,6 +13,7 @@ import {
   titlesOf,
 } from '@engine';
 import { BJ_COUNTER_KEYS } from '@blackjack';
+import { PK_COUNTER_KEYS } from '@poker';
 import { Check, Lock, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
@@ -28,7 +30,7 @@ import { VideoTile } from '../components/VideoTile';
 import { useAuth } from '../lib/auth';
 import { AVATAR_COLORS, AVATARS, CARD_BACKS, cardBackSvg, CONFETTI, EXTRA_REACTIONS, FELTS, type FrameKey, FRAME_STYLE, frameLook, FRAMES, type Unlockable } from '../lib/cosmetics';
 import { usePrefs } from '../lib/prefs';
-import { type SeasonReward, seasonTitleKey, TIER_LABEL, UNIT, useMyRewards, useSeasons, useSeasonStandings } from '../lib/seasons';
+import { GAME_LABEL, type SeasonGame, type SeasonReward, seasonTitleKey, TIER_LABEL, UNIT, useMyRewards, useSeasons, useSeasonStandings } from '../lib/seasons';
 import { SeasonCoin } from '../components/SeasonBoard';
 import { errorMessage, supabase } from '../lib/supabase';
 
@@ -108,7 +110,9 @@ export function AchievementsContent({ game = 'doppelkopf', profilePage = false }
         supabase.from('user_achievements').select('user_id, key, earned_at'),
         game === 'blackjack'
           ? supabase.from('bj_leaderboard').select('user_id', { count: 'exact', head: true })
-          : supabase.from('player_stats').select('user_id', { count: 'exact', head: true }).gt('games', 0),
+          : game === 'poker'
+            ? supabase.from('pk_leaderboard').select('user_id', { count: 'exact', head: true }).gt('hands', 0)
+            : supabase.from('player_stats').select('user_id', { count: 'exact', head: true }).gt('games', 0),
         supabase.from('game_results').select(RESULT_COLS).eq('user_id', me).order('created_at'),
         supabase.from('user_counters').select('value').eq('user_id', me).eq('key', 'fox').maybeSingle(),
         supabase.from('profiles').select('id, display_name, showcase, title, show_badges, show_title, frame, avatar, avatar_color, crown'),
@@ -130,6 +134,12 @@ export function AchievementsContent({ game = 'doppelkopf', profilePage = false }
           avatarColor: (p.avatar_color as string | null) ?? null,
           crown: (p.crown as string[] | null) ?? null,
         });
+      }
+      if (game === 'poker') {
+        const { data: counters } = await supabase.from('user_counters').select('key, value').eq('user_id', me).in('key', PK_COUNTER_KEYS);
+        const c = Object.fromEntries((counters ?? []).map((r) => [r.key as string, r.value as number]));
+        setProgress({ pk_stammspieler: c.pk_hands ?? 0, pk_dreiSiege: c.pk_wins ?? 0, pk_zehnSiege: c.pk_wins ?? 0 });
+        return;
       }
       if (game === 'blackjack') {
         // Fortschritt aus den Zählern der Edge Function
@@ -230,7 +240,7 @@ export function AchievementsContent({ game = 'doppelkopf', profilePage = false }
             <p className="tag mt-1 text-[11px] text-white/50">Für alle Spiele · Abzeichen aus jedem Spiel, Rahmen und Avatar</p>
           ) : (
             <p className="tag mt-1 text-[11px] text-white/50">
-              {game === 'blackjack' ? 'Blackjack · Punkte gelten nur für Blackjack-Titel · ' : 'Doppelkopf · '}
+              {game === 'doppelkopf' ? 'Doppelkopf · ' : `${GAME_LABEL[game]} · Punkte gelten nur für ${GAME_LABEL[game]}-Titel · `}
               <button onClick={openProfile} className="text-gold-300 hover:text-gold-400">
                 Vitrine im Profil bearbeiten →
               </button>
@@ -238,9 +248,9 @@ export function AchievementsContent({ game = 'doppelkopf', profilePage = false }
           )}
           {profilePage ? (
             <div className="mt-3 flex flex-wrap items-end gap-x-8 gap-y-3">
-              {(['doppelkopf', 'blackjack'] as GameKey[]).map((g) => (
-                <Link key={g} to={g === 'blackjack' ? '/blackjack/erfolge' : '/erfolge'} className="group">
-                  <div className="tag text-[10px] text-white/45">Erfolgspunkte {g === 'blackjack' ? 'Blackjack' : 'Doppelkopf'}</div>
+              {GAME_KEYS.map((g) => (
+                <Link key={g} to={g === 'doppelkopf' ? '/erfolge' : `/${g}/erfolge`} className="group">
+                  <div className="tag text-[10px] text-white/45">Erfolgspunkte {GAME_LABEL[g]}</div>
                   <div className="display text-5xl text-gold-300 tabular-nums group-hover:text-gold-400">{achievementPoints(mineEarned.keys(), g)}</div>
                   <div className="tag text-[10px] text-white/40">
                     {achievementsOf(g).filter((a) => mineEarned.has(a.key)).length}/{achievementsOf(g).length} Erfolge →
@@ -693,8 +703,8 @@ function SeasonHall({ me, look, save }: { me: string | null; look: Look; save: (
     <section className="grid gap-6 pt-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
       <div>
         <h2 className="mb-2 text-sm font-medium">{current ? `Season ${current.id} · läuft` : 'Season'}</h2>
-        <div className="grid grid-cols-2 gap-3">
-          {(['doppelkopf', 'blackjack'] as const).map((g) => (
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          {(['doppelkopf', 'blackjack', 'poker'] as const).map((g) => (
             <MySeasonTile key={g} game={g} season={current?.id ?? null} me={me} />
           ))}
         </div>
@@ -715,7 +725,7 @@ function SeasonHall({ me, look, save }: { me: string | null; look: Look; save: (
                   <SeasonCoin season={r.season} tier={r.tier} size={34} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">
-                      Season {r.season} · {r.game === 'blackjack' ? 'Blackjack' : 'Doppelkopf'}
+                      Season {r.season} · {GAME_LABEL[r.game]}
                     </span>
                     <span className="tag block text-[10px] text-white/50">
                       Platz {r.rank} · {TIER_LABEL[r.tier]} · {r.points > 0 ? '+' : ''}
@@ -740,12 +750,12 @@ function SeasonHall({ me, look, save }: { me: string | null; look: Look; save: (
   );
 }
 
-function MySeasonTile({ game, season, me }: { game: 'doppelkopf' | 'blackjack'; season: number | null; me: string | null }) {
+function MySeasonTile({ game, season, me }: { game: SeasonGame; season: number | null; me: string | null }) {
   const rows = useSeasonStandings(game, season);
   const mine = rows?.find((r) => r.user_id === me);
   return (
     <div className="rounded-xl bg-white/[0.03] p-3 ring-1 ring-white/[0.06]">
-      <div className="tag text-[10px] text-white/45">{game === 'blackjack' ? 'Blackjack' : 'Doppelkopf'}</div>
+      <div className="tag text-[10px] text-white/45">{GAME_LABEL[game]}</div>
       <div className="display mt-1 text-3xl tabular-nums">{rows === null ? '…' : mine?.rank ? `Platz ${mine.rank}` : '–'}</div>
       <div className="text-xs text-white/50 tabular-nums">
         {mine ? `${mine.points > 0 ? '+' : ''}${mine.points.toLocaleString('de-DE')} ${UNIT[game].points} · ${mine.played} ${UNIT[game].played}` : 'Noch nicht gespielt'}

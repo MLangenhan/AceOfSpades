@@ -59,6 +59,12 @@ import {
   Grid2x2,
   CircleDollarSign,
   Infinity as InfinityIcon,
+  VenetianMask,
+  Fish,
+  Armchair,
+  Hourglass,
+  Ghost,
+  Target,
 } from 'lucide-react';
 import { useId } from 'react';
 
@@ -132,6 +138,29 @@ const LOOK: Record<string, [LucideIcon, number]> = {
   bj_aceOfSpades: [Spade, 260],
   bj_tripleSeven: [InfinityIcon, 330],
   bj_casinoKoenig: [CircleDollarSign, 45],
+  // Poker
+  pk_ersteHand: [Play, 200],
+  pk_pot: [Coins, 48],
+  pk_showdown: [EyeOff, 190],
+  pk_allin: [Zap, 15],
+  pk_gesellig: [Users, 180],
+  pk_strasse: [TrendingUp, 150],
+  pk_flush: [Heart, 340],
+  pk_fullHouse: [House, 30],
+  pk_bluff: [VenetianMask, 280],
+  pk_suckout: [Clover, 125],
+  pk_sieg: [Trophy, 45],
+  pk_raeumer: [Bomb, 10],
+  pk_vierling: [Grid2x2, 270],
+  pk_comeback: [Rocket, 200],
+  pk_grosserTisch: [Armchair, 25],
+  pk_stammspieler: [Hourglass, 230],
+  pk_dreiSiege: [Medal, 50],
+  pk_straightFlush: [Target, 300],
+  pk_deadMansHand: [Ghost, 0],
+  pk_zehnSiege: [Crown, 45],
+  pk_royal: [Gem, 260],
+  pk_siebenZwei: [Fish, 190],
 };
 
 /** Form und Material je Seltenheit */

@@ -27,6 +27,14 @@ export interface GlobalStatsData {
     top: { name: string; net: number } | null;
     biggest: { name: string; delta: number } | null;
   };
+  poker?: {
+    hands: number;
+    players: number;
+    tournaments: number;
+    showdowns: number;
+    biggest: { name: string; won: number } | null;
+    top: { name: string; wins: number } | null;
+  };
 }
 
 const de = (n: number) => Number(n).toLocaleString('de-DE');
@@ -54,7 +62,9 @@ export function statsTicker(d: GlobalStatsData): string[] {
     `${de(d.doppelkopf.solos)} Soli`,
     `Blackjack ${de(d.blackjack.rounds)} Runden`,
     `${de(d.blackjack.blackjacks)} Blackjacks`,
+    ...(d.poker ? [`Poker ${de(d.poker.hands)} Hände`, `${de(d.poker.tournaments)} Sit & Gos`] : []),
   ];
+  if (d.poker?.top) out.push(`Meiste Poker-Siege: ${d.poker.top.name} (${de(d.poker.top.wins)})`);
   if (d.blackjack.top && d.blackjack.top.net > 0) out.push(`Meiste Chips: ${d.blackjack.top.name} ${signed(d.blackjack.top.net)}`);
   if (d.doppelkopf.top && d.doppelkopf.top.points > 0) out.push(`Doppelkopf-Spitze: ${d.doppelkopf.top.name} ${signed(d.doppelkopf.top.points)}`);
   out.push(`${de(d.achievements)} Erfolge verdient`);
@@ -114,7 +124,7 @@ export function GlobalStatsOverlay({ open, onClose, data }: { open: boolean; onC
                   <Big label="Erfolge verdient" value={de(data.achievements)} />
                 </div>
 
-                <div className="mt-10 grid gap-10 md:grid-cols-2">
+                <div className="mt-10 grid gap-10 md:grid-cols-2 xl:grid-cols-3">
                   <Game
                     title="Doppelkopf"
                     to="/doppelkopf"
@@ -145,6 +155,23 @@ export function GlobalStatsOverlay({ open, onClose, data }: { open: boolean; onC
                       data.blackjack.biggest && ['Größter Einzelgewinn', data.blackjack.biggest.name, signed(data.blackjack.biggest.delta)],
                     ]}
                   />
+                  {data.poker && (
+                    <Game
+                      title="Poker"
+                      to="/poker"
+                      accent="text-[#e8b84a]"
+                      rows={[
+                        ['Hände', de(data.poker.hands)],
+                        ['Sit & Gos', de(data.poker.tournaments)],
+                        ['Gewonnene Showdowns', de(data.poker.showdowns)],
+                        ['Aktive Spieler', de(data.poker.players)],
+                      ]}
+                      leaders={[
+                        data.poker.top && ['Meiste Turniersiege', data.poker.top.name, de(data.poker.top.wins)],
+                        data.poker.biggest && ['Größter Pot', data.poker.biggest.name, de(data.poker.biggest.won)],
+                      ]}
+                    />
+                  )}
                 </div>
               </>
             )}

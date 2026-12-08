@@ -33,6 +33,7 @@ import { BlackjackTablePage } from './pages/BlackjackTablePage';
 import { PokerHome } from './pages/PokerHome';
 import { PokerLocalPage } from './pages/PokerLocalPage';
 import { PokerTablePage } from './pages/PokerTablePage';
+import { PokerStatsPage } from './pages/PokerStatsPage';
 import { AchievementsPage } from './pages/AchievementsPage';
 import { ProfileDialogHost } from './lib/profileDialog';
 import { TablePage } from './pages/TablePage';
@@ -136,6 +137,14 @@ export function App() {
                 element={
                   <RequireAuth>
                     <PokerTablePage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/poker/statistik"
+                element={
+                  <RequireAuth>
+                    <PokerStatsPage />
                   </RequireAuth>
                 }
               />
