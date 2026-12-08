@@ -8,8 +8,8 @@ import { Motif, PANEL } from '../pages/lab/TitelLab';
 // erst den ganzen Bildschirm – so wie es dort beim Klick aufgezogen wurde – und zieht sich dann
 // nach oben zurück.
 
-/** Staub, der im Lichtkegel oben rechts aufleuchtet */
-function Dust() {
+/** Staub, der in einem Lichtkegel von oben aufleuchtet (cx: Mitte des Kegels, 0..1) */
+export function Dust({ cx = 0.78 }: { cx?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const cv = ref.current!;
@@ -43,8 +43,8 @@ function Dust() {
         if (m.x < -0.02) m.x = 1.02; else if (m.x > 1.02) m.x = -0.02;
         if (m.y < -0.02) m.y = 1.02; else if (m.y > 1.02) m.y = -0.02;
         // Lichtkegel von oben rechts über das Motiv
-        const cx = 0.78 - 0.06 * m.y;
-        const lit = Math.max(0, 1 - Math.abs(m.x - cx) / (0.1 + 0.14 * m.y));
+        const axis = cx - 0.06 * m.y;
+        const lit = Math.max(0, 1 - Math.abs(m.x - axis) / (0.1 + 0.14 * m.y));
         const a = (0.05 + lit * 0.8) * (0.6 + 0.4 * Math.sin(m.ph * 3));
         const s = 1.2 + m.z * 4;
         g.globalAlpha = a;
@@ -54,7 +54,7 @@ function Dust() {
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [cx]);
   return <canvas ref={ref} className="pointer-events-none absolute inset-0 h-full w-full mix-blend-screen" />;
 }
 
