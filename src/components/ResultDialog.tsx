@@ -1,3 +1,4 @@
+import { matches } from '../lib/keybinds';
 import { augenOf, augenTargets, type Card, isTrump, type Party, type PublicGameState, rankOf, sumAugen } from '@engine';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
@@ -42,7 +43,7 @@ export function ResultDialog({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
-      if (e.code !== 'Space' || el?.closest('input, textarea, select, [contenteditable]')) return;
+      if (!matches(e, 'dk.action') || el?.closest('input, textarea, select, [contenteditable]')) return;
       e.preventDefault();
       e.stopPropagation();
       if (e.repeat) return;
@@ -352,7 +353,7 @@ function AllHands({
   useEffect(() => {
     if (!big) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' || e.code === 'Space') {
+      if (e.key === 'Escape' || matches(e, 'dk.action')) {
         e.preventDefault();
         e.stopImmediatePropagation();
         setBig(false);

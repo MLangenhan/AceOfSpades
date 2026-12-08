@@ -18,6 +18,8 @@ import { SpecialAchievementPop } from './lib/specialPop';
 import { SeasonRecap } from './components/SeasonRecap';
 import { usePrefs } from './lib/prefs';
 import { configureSound } from './lib/sound';
+import { configureMusic, isMusicRoute, setMusicWanted } from './lib/music';
+import { useUiSounds } from './lib/uiSounds';
 import { Cursor } from './components/Cursor';
 import { ToastProvider } from './components/Toast';
 import { HomePage } from './pages/HomePage';
@@ -34,6 +36,16 @@ import { TablePage } from './pages/TablePage';
 
 function GamepadSupport() {
   useGamepad();
+  useUiSounds();
+  return null;
+}
+
+/** Musik nur im Hauptmenü, nicht an Tischen */
+function MusicSync() {
+  const { pathname } = useLocation();
+  const [prefs] = usePrefs();
+  useEffect(() => configureMusic(prefs.music, prefs.musicVolume), [prefs.music, prefs.musicVolume]);
+  useEffect(() => setMusicWanted(isMusicRoute(pathname)), [pathname]);
   return null;
 }
 
@@ -50,8 +62,8 @@ function SoundSync() {
     document.documentElement.dataset.felt = prefs.felt;
   }, [prefs.felt]);
   useEffect(
-    () => configureSound(prefs.sound, prefs.volume, prefs.voice, prefs.voiceName),
-    [prefs.sound, prefs.volume, prefs.voice, prefs.voiceName],
+    () => configureSound(prefs.sound, prefs.volume, prefs.voice, prefs.voiceName, prefs.uiSounds),
+    [prefs.sound, prefs.volume, prefs.voice, prefs.voiceName, prefs.uiSounds],
   );
   return null;
 }
@@ -84,6 +96,7 @@ export function App() {
           {/* HashRouter, damit GitHub Pages bei Direktaufrufen keine 404 liefert */}
           <HashRouter>
             <ProfileDialogHost />
+            <MusicSync />
             <Routes>
               <Route path="/login" element={<LoginPage />} />
               <Route path="/uebung" element={<PracticePage />} />

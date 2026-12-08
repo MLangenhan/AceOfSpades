@@ -1,3 +1,4 @@
+import { type BindAction, keyLabel, matches, REACT_ACTIONS, useKeys } from '../../lib/keybinds';
 import {
   ACTION_NAME,
   type BjAction,
@@ -61,7 +62,7 @@ export const RESULT: Record<HandResult, { label: string; tone: string }> = {
   surrender: { label: 'Aufgegeben', tone: 'text-white/60' },
 };
 
-const KEYS: Record<BjAction, string> = { hit: 'H', stand: 'S', double: 'D', split: 'T', surrender: 'A' };
+const BJ_BIND: Record<BjAction, BindAction> = { hit: 'bj.hit', stand: 'bj.stand', double: 'bj.double', split: 'bj.split', surrender: 'bj.surrender' };
 const ORDER: BjAction[] = ['hit', 'stand', 'double', 'split', 'surrender'];
 
 export const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '±0');
@@ -148,6 +149,7 @@ export function BjTable({
     [tip, prefs.bjExplain, activeHand?.cards.join(), state.dealer[0], legal.join()],
   );
   const solo = state.seats.length === 1;
+  const keyOf = useKeys();
   const now = useNow(state.phase === 'playing');
 
   // ---- Einsatz (lokal gemerkt) ----
@@ -181,30 +183,37 @@ export function BjTable({
       setNote(`Basisstrategie: ${ACTION_NAME[tip]}`);
       setTimeout(() => setNote(null), 3500);
     }
+    if (a === 'double' || a === 'split') sound.chips();
     onAction(a);
   };
   const placeBet = (amount: number) => {
     if (busy) return;
     if (amount > 0 && !canBet(state, mySeat, amount)) return;
+    if (amount > 0) sound.chips();
     onBet(amount);
   };
 
   // Tastatur: H/S/D/T/A im Zug, Enter zum Setzen
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return;
-      const k = e.key.toUpperCase();
-      // Ziffern: Soundboard-Taste oder Reaktion 1–4
-      if (reactions && /^[0-9]$/.test(k)) {
-        const bound = getPrefs().soundHotkeys[(Number(k) + 9) % 10];
-        if (bound !== null && bound !== undefined) reactions.sendSound?.(bound);
-        else if (Number(k) >= 1 && Number(k) <= 4) reactions.send(REACTION_KINDS[Number(k) - 1]);
+      const el = e.target as HTMLElement | null;
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || el?.closest?.('input, textarea, select, [contenteditable]')) return;
+      // Ziffern: Soundboard-Taste geht vor, dann die Reaktionen
+      const digit = /^(?:Digit|Numpad)([0-9])$/.exec(e.code);
+      const bound = digit ? getPrefs().soundHotkeys[(Number(digit[1]) + 9) % 10] : null;
+      if (reactions && bound !== null && bound !== undefined) {
+        reactions.sendSound?.(bound);
+        return;
+      }
+      const r = REACT_ACTIONS.findIndex((a) => matches(e, a));
+      if (reactions && r >= 0) {
+        reactions.send(REACTION_KINDS[r]);
         return;
       }
       if (myTurn) {
-        const a = ORDER.find((x) => KEYS[x] === k);
+        const a = ORDER.find((x) => matches(e, BJ_BIND[x]));
         if (a) play(a);
-      } else if (k === 'ENTER' && mayBet && betOk) placeBet(bet);
+      } else if (matches(e, 'bj.bet') && mayBet && betOk) placeBet(bet);
     };
     window.addEventListener('keydown', on);
     return () => window.removeEventListener('keydown', on);
@@ -220,6 +229,24 @@ export function BjTable({
     if (myTurn && !p.myTurn && !solo) sound.turn();
     prev.current = { round: state.round, cards: cardCount, myTurn };
   }, [state.round, state.phase, cardCount, myTurn, solo]);
+
+  // ---- Töne: Auszahlung am Rundenende (Chips, bei Gewinn ein Jingle) ----
+  const rounds = state.history.length;
+  const prevRounds = useRef(rounds);
+  useEffect(() => {
+    if (rounds <= prevRounds.current) {
+      prevRounds.current = rounds;
+      return;
+    }
+    prevRounds.current = rounds;
+    const rec = state.history[rounds - 1];
+    const mineRec = rec?.seats.find((x) => x.uid === me);
+    const delta = mineRec ? mineRec.delta : rec?.banker === me ? (rec.bankerDelta ?? 0) : 0;
+    if (delta <= 0) return;
+    sound.chips();
+    if (mineRec?.hands.some((h) => h.result === 'blackjack')) setTimeout(() => sound.jackpot(), 250);
+    else setTimeout(() => sound.win(), 250);
+  }, [rounds, state.history, me]);
 
   // ---- Plätze: ich unten links, dann im Uhrzeigersinn ----
   const corners = useMemo(() => {
@@ -414,7 +441,7 @@ export function BjTable({
                       onClick={() => play(a)}
                     >
                       {ACTION_NAME[a]}
-                      <kbd className="hidden rounded border border-current/30 px-1 text-[10px] opacity-60 sm:inline">{KEYS[a]}</kbd>
+                      <kbd className="hidden rounded border border-current/30 px-1 text-[10px] opacity-60 sm:inline">{keyLabel(keyOf(BJ_BIND[a])[0] ?? '')}</kbd>
                     </button>
                   );
                 })
@@ -458,7 +485,7 @@ export function BjTable({
                         Aussetzen
                       </button>
                     )}
-                    <button className="btn-primary px-5" disabled={!betOk || busy} onClick={() => placeBet(bet)} title="Enter">
+                    <button className="btn-primary px-5" disabled={!betOk || busy} onClick={() => placeBet(bet)} title={keyLabel(keyOf('bj.bet')[0] ?? '')}>
                       {solo ? (state.phase === 'done' ? 'Nächste Runde' : 'Austeilen') : 'Setzen'}
                     </button>
                   </div>

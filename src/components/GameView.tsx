@@ -1,3 +1,4 @@
+import { matches, REACT_ACTIONS } from '../lib/keybinds';
 import {
   armutCount,
   type AnnounceLevel,
@@ -500,7 +501,7 @@ export function GameView({
     if (!iCollect) return;
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
-      if (e.code !== 'Space' || e.repeat || el?.closest('input, textarea, select, [contenteditable]')) return;
+      if (!matches(e, 'dk.action') || e.repeat || el?.closest('input, textarea, select, [contenteditable]')) return;
       e.preventDefault();
       collectRef.current();
     };
@@ -707,9 +708,9 @@ export function GameView({
       const atTable = myPos >= 0 || isMemberRef.current;
       const bound = digit ? getPrefs().soundHotkeys[(Number(digit[1]) + 9) % 10] : null;
       if (digit && atTable && bound !== null && bound !== undefined) shortcuts.current.sound(bound);
-      else if (digit && atTable && Number(digit[1]) >= 1 && Number(digit[1]) <= 4) shortcuts.current.react(REACTION_KINDS[Number(digit[1]) - 1]);
-      else if (e.code === 'KeyS' && myPos >= 0) shortcuts.current.cycleSort();
-      else if (e.code === 'KeyP') shortcuts.current.toggleSidebar();
+      else if (atTable && REACT_ACTIONS.some((a) => matches(e, a))) shortcuts.current.react(REACTION_KINDS[REACT_ACTIONS.findIndex((a) => matches(e, a))]);
+      else if (matches(e, 'dk.sort') && myPos >= 0) shortcuts.current.cycleSort();
+      else if (matches(e, 'dk.sidebar')) shortcuts.current.toggleSidebar();
       else if (e.code === 'Escape') setSidebarOpen(false);
     };
     window.addEventListener('keydown', onKey);

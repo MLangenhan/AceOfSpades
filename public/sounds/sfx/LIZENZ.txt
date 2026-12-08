@@ -1,0 +1,10 @@
+Alle Dateien in diesem Ordner und in public/music: CC0 (gemeinfrei), über OpenGameArt.org.
+
+card.mp3, chips.mp3             Kenney – Casino Audio (card-slide-3, chips-stack-2)
+click.mp3, hover.mp3            Kenney – 51 UI sound effects (click3, rollover2)
+switch.mp3, turn.mp3,
+confirm.mp3, nope.mp3           Kenney – Interface Sounds (switch_002, drop_002, bong_001, error_006)
+win.mp3, jackpot.mp3            Kenney – 85 Short music jingles (SAX10, STEEL10)
+../../music/menu-jazz.mp3       Pro Sensory – "jazz improvisation looped"
+
+Lautheit angeglichen und nach MP3 umgewandelt.

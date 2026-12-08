@@ -3,6 +3,7 @@ import { ArrowRight, Check, Copy, UserX } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
 import type { Member, TableRow } from '../lib/supabase';
+import { sound } from '../lib/sound';
 import type { RemoteVideo } from '../lib/video';
 import { CameraButton, type CameraControls } from './CameraButton';
 import { RulesForm, rulesSummary } from './RulesForm';
@@ -64,6 +65,7 @@ export function Lobby({
   async function copy() {
     try {
       await navigator.clipboard.writeText(link);
+      sound.confirm();
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {

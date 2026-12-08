@@ -1,3 +1,4 @@
+import { matches } from '../lib/keybinds';
 import { type Card, suitOf } from '@engine';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -82,7 +83,9 @@ export function Hand({
     if (mode === 'view') return;
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
-      if (e.repeat && e.code !== 'ArrowLeft' && e.code !== 'ArrowRight') return;
+      const left = matches(e, 'dk.left');
+      const right = matches(e, 'dk.right');
+      if (e.repeat && !left && !right) return;
       if (el?.closest('input, textarea, select, [contenteditable], [role=dialog]')) return;
       const k = keys.current;
       const pick = k.mode === 'pick';
@@ -92,23 +95,24 @@ export function Hand({
       // Andere Knöpfe (Ansage, Vorbehalt …) behalten Leertaste und Enter für sich
       const onOtherButton = !!el?.closest('button, a') && !el.closest('[data-hand]');
 
-      if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+      if (left || right) {
         if (!list.length) return;
         e.preventDefault();
         const i = current ? list.indexOf(current) : -1;
-        const dir = e.code === 'ArrowRight' ? 1 : -1;
+        const dir = right ? 1 : -1;
         set(i < 0 ? list[dir > 0 ? 0 : list.length - 1] : list[(i + dir + list.length) % list.length]);
         return;
       }
-      if (e.code === 'Escape' || e.code === 'ArrowDown') {
+      if (matches(e, 'dk.cancel')) {
         if (current) {
           e.preventDefault();
           set(null);
         }
         return;
       }
-      if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'ArrowUp') {
-        if (!current || (onOtherButton && e.code !== 'ArrowUp')) return;
+      if (matches(e, 'dk.action') || matches(e, 'dk.play')) {
+        // Leertaste und Enter auf einem anderen Knopf lösen diesen Knopf aus, nicht die Karte
+        if (!current || (onOtherButton && (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter'))) return;
         e.preventDefault();
         if (pick) {
           k.onPick?.(current);

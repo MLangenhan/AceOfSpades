@@ -56,6 +56,14 @@ export interface Prefs {
   sound: boolean;
   /** Lautstärke 0–1 */
   volume: number;
+  /** Klick- und Hover-Töne für Knöpfe, Schalter und Dialoge */
+  uiSounds: boolean;
+  /** Hintergrundmusik im Hauptmenü */
+  music: boolean;
+  /** Lautstärke der Musik 0–1 */
+  musicVolume: number;
+  /** Eigene Tastenbelegung (Aktion → Tasten-Codes); fehlt eine Aktion, gilt die Standardbelegung */
+  keys: Record<string, string[]>;
   /** Ansagen vorlesen ("Re!", "Keine 90!") */
   voice: boolean;
   /** Gewählte Stimme der Sprachausgabe (Name aus dem Browser), leer = automatisch die beste deutsche */
@@ -87,6 +95,10 @@ const DEFAULTS: Prefs = {
   handSort: 'trumpFirst',
   sound: true,
   volume: 0.6,
+  uiSounds: true,
+  music: true,
+  musicVolume: 0.35,
+  keys: {},
   voice: true,
   voiceName: '',
   camera: true,

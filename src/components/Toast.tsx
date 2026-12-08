@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { createContext, type ReactNode, useCallback, useContext, useState } from 'react';
+import { sound } from '../lib/sound';
 
 type Tone = 'error' | 'info' | 'success';
 interface ToastItem {
@@ -17,6 +18,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const show = useCallback((text: string, tone: Tone = 'info') => {
     const id = nextId++;
+    if (tone === 'success') sound.confirm();
     setItems((cur) => [...cur.slice(-2), { id, text, tone }]);
     setTimeout(() => setItems((cur) => cur.filter((t) => t.id !== id)), tone === 'error' ? 4500 : 3000);
   }, []);

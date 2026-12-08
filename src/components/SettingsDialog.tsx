@@ -5,17 +5,13 @@ import { FX_LABELS, type FxKey, HAND_SORT_LABELS, type HandSort, setAllFx, setFx
 import { useAllCardOrders } from '../lib/cardOrder';
 import { germanVoices, sound } from '../lib/sound';
 import { HOTKEY_LABELS, SOUNDS } from '../lib/soundboard';
+import { assignKey, type BindAction, type BindGroup, BIND_ACTIONS, BINDINGS, keyLabel, RESERVED_CODES, resetKeys, useKeys } from '../lib/keybinds';
 
-const SHORTCUTS: [string[], string][] = [
-  [['←', '→'], 'Karte wählen'],
-  [['Leertaste'], 'Gewählte Karte ausspielen, eigenen Stich nehmen, Auswertung überspringen bzw. nächstes Spiel'],
-  [['Enter', '↑'], 'Gewählte Karte ausspielen (bei der Armut: Karte auswählen)'],
-  [['Esc', '↓'], 'Auswahl aufheben, Dialoge schließen'],
+/** Feste Tasten, die sich nicht umbelegen lassen */
+const FIXED: [string[], string][] = [
+  [['Esc'], 'Dialoge schließen'],
   [['Tab'], 'Zu Knöpfen wie Ansage oder Vorbehalt springen'],
-  [['S'], 'Sortierung der Hand wechseln'],
-  [['P'], 'Punkte und Regeln ein- und ausblenden'],
-  [['1', '2', '3', '4'], 'Reaktion: Applaus, Autsch, Glück gehabt, Hmm'],
-  [['1', '…', '0'], 'Soundboard-Sound, wenn die Taste unten belegt ist'],
+  [['1', '…', '0'], 'Soundboard-Sound, wenn die Ziffer unter „Ton“ belegt ist (geht vor)'],
 ];
 
 const PAD: [string[], string][] = [
@@ -27,16 +23,6 @@ const PAD: [string[], string][] = [
   [['Start'], 'Punkte und Regeln'],
 ];
 
-const BJ_KEYS: [string[], string][] = [
-  [['1', '2', '3', '4'], 'Reaktion: Applaus, Autsch, Glück gehabt, Hmm'],
-  [['1', '…', '0'], 'Soundboard-Sound, wenn die Taste belegt ist'],
-  [['H'], 'Karte'],
-  [['S'], 'Halten'],
-  [['D'], 'Verdoppeln'],
-  [['T'], 'Teilen'],
-  [['A'], 'Aufgeben'],
-  [['Enter'], 'Einsatz setzen bzw. austeilen'],
-];
 
 /** Welche Effekte welches Spiel betreffen */
 const FX_GENERAL: FxKey[] = ['scene', 'atmosphere', 'cursor'];
@@ -350,6 +336,32 @@ function SoundTab({ game }: { game: 'doppelkopf' | 'blackjack' | null }) {
             </button>
           </Row>
         )}
+        {prefs.sound && (
+          <Toggle
+            checked={prefs.uiSounds}
+            onChange={(v) => setPref('uiSounds', v)}
+            label="Klick- und Hover-Töne"
+            hint="Leise Töne für Knöpfe, Schalter und Dialoge."
+          />
+        )}
+      </Group>
+      <Group title="Musik" hint="Jazz im Hauptmenü. Am Tisch blendet sie aus.">
+        <Toggle checked={prefs.music} onChange={(v) => setPref('music', v)} label="Hintergrundmusik" />
+        {prefs.music && (
+          <Row label="Lautstärke">
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={prefs.musicVolume}
+              onChange={(e) => setPref('musicVolume', Number(e.target.value))}
+              className="max-w-56 flex-1 accent-gold-400"
+              aria-label="Musiklautstärke"
+            />
+            <span className="tag w-12 text-right text-[10px] text-white/55">{prefs.musicVolume > 0 ? Math.round(prefs.musicVolume * 100) : 'stumm'}</span>
+          </Row>
+        )}
       </Group>
       {doko && prefs.sound && (
         <Group title="Ansagen" hint="Doppelkopf: Re, Kontra und Absagen über die Sprachausgabe des Browsers.">
@@ -465,22 +477,94 @@ function FxTab({ game }: { game: 'doppelkopf' | 'blackjack' | null }) {
 function ControlsTab({ game }: { game: 'doppelkopf' | 'blackjack' | null }) {
   return (
     <>
+      <p className="mb-4 px-1 text-xs text-white/50">
+        Tippe auf eine Taste und drücke die neue. Entf löscht sie, Esc bricht ab. Ist die Taste schon vergeben, wird sie dort entfernt.
+      </p>
+      {game !== 'blackjack' && <BindGroupBox title={game ? 'Tastatur' : 'Tastatur · Doppelkopf'} group="doppelkopf" />}
+      {game !== 'doppelkopf' && <BindGroupBox title={game ? 'Tastatur' : 'Tastatur · Blackjack'} group="blackjack" />}
+      <BindGroupBox title="Reaktionen" group="beide" hint={game ? undefined : 'In beiden Spielen'} />
+      <Group title="Feste Tasten">
+        <KeyList items={FIXED} />
+      </Group>
       {game !== 'blackjack' && (
-        <>
-          <Group title={game ? 'Tastatur' : 'Tastatur · Doppelkopf'}>
-            <KeyList items={SHORTCUTS} />
-          </Group>
-          <Group title="Controller" hint="Xbox-, PlayStation- oder Switch-Controller per USB oder Bluetooth. Der Browser erkennt ihn nach dem ersten Knopfdruck.">
-            <KeyList items={PAD} />
-          </Group>
-        </>
-      )}
-      {game !== 'doppelkopf' && (
-        <Group title={game ? 'Tastatur' : 'Tastatur · Blackjack'}>
-          <KeyList items={BJ_KEYS} />
+        <Group title="Controller" hint="Xbox-, PlayStation- oder Switch-Controller per USB oder Bluetooth. Der Browser erkennt ihn nach dem ersten Knopfdruck. Gilt immer mit der Standardbelegung.">
+          <KeyList items={PAD} />
         </Group>
       )}
     </>
+  );
+}
+
+function BindGroupBox({ title, group, hint }: { title: string; group: BindGroup; hint?: string }) {
+  const keyOf = useKeys();
+  const actions = BIND_ACTIONS.filter((a) => BINDINGS[a].group === group);
+  const changed = actions.some((a) => keyOf(a).join() !== BINDINGS[a].def.join());
+  return (
+    <Group title={title} hint={hint}>
+      {actions.map((a) => (
+        <div key={a} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2">
+          <span className="min-w-0 flex-1 text-sm text-white/75">{BINDINGS[a].label}</span>
+          <span className="flex gap-1.5">
+            <KeySlot action={a} slot={0} code={keyOf(a)[0]} />
+            <KeySlot action={a} slot={1} code={keyOf(a)[1]} />
+          </span>
+        </div>
+      ))}
+      {changed && (
+        <div className="flex justify-end px-3 py-2">
+          <button type="button" className="btn-ghost tag px-2 py-1 text-[10px]" onClick={() => resetKeys(group)}>
+            Standard wiederherstellen
+          </button>
+        </div>
+      )}
+    </Group>
+  );
+}
+
+/** Ein Tastenplatz: Klick, dann die neue Taste drücken */
+function KeySlot({ action, slot, code }: { action: BindAction; slot: number; code?: string }) {
+  const [listening, setListening] = useState(false);
+  useEffect(() => {
+    if (!listening) return;
+    const onKey = (e: KeyboardEvent) => {
+      // Vor allen anderen Tasten-Handlern (Dialog schließen, Spiel) abfangen
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.repeat || RESERVED_CODES.has(e.code)) return;
+      if (e.code === 'Escape') setListening(false);
+      else if (e.code === 'Delete' || e.code === 'Backspace') {
+        if (code) assignKey(action, slot, null);
+        setListening(false);
+      } else {
+        assignKey(action, slot, e.code);
+        setListening(false);
+      }
+    };
+    const stop = () => setListening(false);
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('pointerdown', stop);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('pointerdown', stop);
+    };
+  }, [listening, action, slot, code]);
+  const label = listening ? 'Taste …' : code ? keyLabel(code) : '+';
+  return (
+    <button
+      type="button"
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={() => setListening((l) => !l)}
+      aria-label={`${BINDINGS[action].label}: ${slot === 0 ? 'erste' : 'zweite'} Taste${code ? ` (${keyLabel(code)})` : ''} ändern`}
+      className={`tag min-w-16 rounded-md border px-2 py-1 text-center text-[11px] transition-colors ${
+        listening
+          ? 'animate-pulse border-gold-400 bg-gold-400/15 text-gold-100'
+          : code
+            ? 'border-white/20 bg-black/25 text-white/85 hover:border-gold-400/60 hover:text-white'
+            : 'border-dashed border-white/15 text-white/35 hover:border-white/40 hover:text-white/70'
+      }`}
+    >
+      {label}
+    </button>
   );
 }
 

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { padEvents } from './keybinds';
 
 // Controller-Unterstützung über die Gamepad-API. Jeder Knopf wird in die Taste übersetzt,
 // die das Spiel ohnehin versteht – die Spiellogik kennt keinen Controller.
@@ -19,7 +20,10 @@ type Dir = 'up' | 'down' | 'left' | 'right';
 
 function key(code: string, keyName: string) {
   const target = (document.activeElement as HTMLElement | null) ?? document.body;
-  target.dispatchEvent(new KeyboardEvent('keydown', { key: keyName, code, bubbles: true, cancelable: true }));
+  const ev = new KeyboardEvent('keydown', { key: keyName, code, bubbles: true, cancelable: true });
+  // Controller gilt immer mit der Standardbelegung, egal wie die Tastatur umgelegt ist
+  padEvents.add(ev);
+  target.dispatchEvent(ev);
 }
 
 const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';

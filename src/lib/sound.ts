@@ -1,5 +1,5 @@
-// Soundeffekte, komplett per Web Audio erzeugt (keine Audiodateien).
-// Karten: kurzes, gefiltertes Rauschen plus ein leiser dumpfer Schlag.
+// Soundeffekte über Web Audio: kurze Aufnahmen (public/sounds/sfx, CC0) plus synthetisch erzeugte Töne.
+// Solange eine Aufnahme noch lädt, springt der synthetische Ton ein.
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -8,6 +8,41 @@ let enabled = true;
 let volume = 0.6;
 let voice = true;
 let voiceName = '';
+let ui = true;
+
+/** Aufnahmen in public/sounds/sfx (Herkunft und Lizenz: LIZENZ.txt dort) */
+const SAMPLE_NAMES = ['card', 'chips', 'click', 'hover', 'switch', 'turn', 'confirm', 'nope', 'win', 'jackpot'] as const;
+type SampleName = (typeof SAMPLE_NAMES)[number];
+const samples = new Map<SampleName, AudioBuffer>();
+let loading = false;
+
+function loadSamples(c: AudioContext) {
+  if (loading) return;
+  loading = true;
+  for (const name of SAMPLE_NAMES) {
+    fetch(`${import.meta.env.BASE_URL}sounds/sfx/${name}.mp3`)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+      .then((data) => c.decodeAudioData(data))
+      .then((buf) => samples.set(name, buf))
+      .catch(() => {
+        // Ohne Datei bleibt es beim synthetischen Ton
+      });
+  }
+}
+
+/** Spielt eine Aufnahme; false, wenn sie (noch) nicht geladen ist */
+function sample(c: AudioContext, name: SampleName, opts: { at?: number; gain?: number; rate?: number } = {}): boolean {
+  const buf = samples.get(name);
+  if (!buf) return false;
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.value = opts.rate ?? 1;
+  const g = c.createGain();
+  g.gain.value = opts.gain ?? 1;
+  src.connect(g).connect(master!);
+  src.start(opts.at ?? c.currentTime);
+  return true;
+}
 
 function audio(): AudioContext | null {
   if (!enabled || typeof window === 'undefined' || !('AudioContext' in window)) return null;
@@ -19,6 +54,7 @@ function audio(): AudioContext | null {
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    loadSamples(ctx);
   }
   // Browser erlauben Ton erst nach einer Nutzeraktion; danach läuft der Kontext weiter
   if (ctx.state === 'suspended') void ctx.resume();
@@ -36,8 +72,9 @@ if (typeof window !== 'undefined') {
   window.addEventListener('keydown', unlock);
 }
 
-export function configureSound(on: boolean, vol: number, speak = true, speakWith = '') {
+export function configureSound(on: boolean, vol: number, speak = true, speakWith = '', uiSounds = true) {
   enabled = on;
+  ui = uiSounds;
   volume = vol;
   voice = speak;
   voiceName = speakWith;
@@ -115,6 +152,7 @@ export const sound = {
     const c = audio();
     if (!c) return;
     const at = c.currentTime + delay;
+    if (sample(c, 'card', { at, gain: 0.9, rate: rand(0.94, 1.08) })) return;
     noiseBurst(c, at, { filter: 'bandpass', freq: rand(2200, 3200), q: 0.8, gain: 0.9, attack: 0.002, decay: 0.08 });
     noiseBurst(c, at + 0.004, { filter: 'highpass', freq: 5000, q: 0.5, gain: 0.25, attack: 0.001, decay: 0.03 });
     thump(c, at + 0.003, 0.35);
@@ -137,6 +175,7 @@ export const sound = {
     if (!c) return;
     for (let i = 0; i < count; i++) {
       const at = c.currentTime + 0.1 + i * 0.06;
+      if (sample(c, 'card', { at, gain: 0.45, rate: rand(1.05, 1.25) })) continue;
       noiseBurst(c, at, { filter: 'bandpass', freq: rand(2800, 3800), q: 1, gain: 0.35, attack: 0.002, decay: 0.05 });
       thump(c, at, 0.1, 180, 90);
     }
@@ -156,6 +195,7 @@ export const sound = {
     const c = audio();
     if (!c) return;
     const at = c.currentTime;
+    if (sample(c, 'turn', { gain: 0.9 })) return;
     tone(c, at, 659.25, 0.09, 0.25, 'sine');
     tone(c, at + 0.11, 987.77, 0.08, 0.35, 'sine');
   },
@@ -194,12 +234,15 @@ export const sound = {
     const c = audio();
     if (!c) return;
     const at = c.currentTime;
-    const notes = [1046.5, 1318.5, 1568, 2093];
-    const count = { common: 3, rare: 4, epic: 4, legendary: 4, mythic: 4 }[rarity];
-    notes.slice(0, count).forEach((f, i) => {
-      tone(c, at + i * 0.09, f, 0.12, 0.9, 'sine');
-      tone(c, at + i * 0.09, f * 2, 0.03, 0.5, 'sine');
-    });
+    // Steel-Drum-Jingle; bis er geladen ist, ein Glockenspiel
+    if (!sample(c, 'jackpot', { gain: 0.8 })) {
+      const notes = [1046.5, 1318.5, 1568, 2093];
+      const count = { common: 3, rare: 4, epic: 4, legendary: 4, mythic: 4 }[rarity];
+      notes.slice(0, count).forEach((f, i) => {
+        tone(c, at + i * 0.09, f, 0.12, 0.9, 'sine');
+        tone(c, at + i * 0.09, f * 2, 0.03, 0.5, 'sine');
+      });
+    }
     if (rarity === 'epic' || rarity === 'legendary' || rarity === 'mythic') {
       // Nachklingender Akkord
       [523.25, 659.25, 783.99].forEach((f) => tone(c, at + 0.45, f, 0.07, 1.6, 'triangle'));
@@ -216,7 +259,7 @@ export const sound = {
     const c = audio();
     if (!c) return;
     const at = c.currentTime;
-    for (let i = 0; i < 5; i++) tone(c, at + i * 0.055, rand(2600, 3400), 0.05, 0.12, 'triangle');
+    if (!sample(c, 'chips', { gain: 0.9 })) for (let i = 0; i < 5; i++) tone(c, at + i * 0.055, rand(2600, 3400), 0.05, 0.12, 'triangle');
     [1318.5, 1760, 2637].forEach((f, i) => tone(c, at + 0.32 + i * 0.05, f, 0.1, 1.1, 'sine'));
     if (rare) [659.25, 830.61, 987.77].forEach((f) => tone(c, at + 0.5, f, 0.06, 1.8, 'triangle'));
   },
@@ -255,9 +298,11 @@ export const sound = {
     }
   },
 
+  /** Gewonnen: Saxofon-Jingle */
   win() {
     const c = audio();
     if (!c) return;
+    if (sample(c, 'win', { gain: 0.8 })) return;
     const at = c.currentTime;
     [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(c, at + i * 0.09, f, 0.11, 0.4));
   },
@@ -270,10 +315,56 @@ export const sound = {
     tone(c, at + 0.16, 311.13, 0.1, 0.55);
   },
 
+  /** Großer Moment (Blackjack, Erfolg): Steel-Drum-Jingle */
+  jackpot() {
+    const c = audio();
+    if (!c) return;
+    if (!sample(c, 'jackpot', { gain: 0.8 })) sound.win();
+  },
+
+  /** Chips setzen oder ausgezahlt bekommen */
+  chips(delay = 0) {
+    const c = audio();
+    if (!c) return;
+    const at = c.currentTime + delay;
+    if (sample(c, 'chips', { at, gain: 0.9, rate: rand(0.95, 1.06) })) return;
+    for (let i = 0; i < 4; i++) tone(c, at + i * 0.04, rand(2600, 3400), 0.04, 0.1, 'triangle');
+  },
+
+  /** Bestätigung (z. B. gespeichert, ausgerüstet) */
+  confirm() {
+    const c = audio();
+    if (!c) return;
+    if (sample(c, 'confirm', { gain: 0.8 })) return;
+    tone(c, c.currentTime, 880, 0.07, 0.3, 'sine');
+  },
+
+  /** Knopf gedrückt (Bedienoberfläche) */
+  click() {
+    if (!ui) return;
+    const c = audio();
+    if (c) sample(c, 'click', { gain: 0.6, rate: rand(0.97, 1.03) });
+  },
+
+  /** Maus über einem Knopf */
+  hover() {
+    if (!ui) return;
+    const c = audio();
+    if (c) sample(c, 'hover', { gain: 0.35 });
+  },
+
+  /** Schalter umgelegt, Dialog geöffnet */
+  toggle() {
+    if (!ui) return;
+    const c = audio();
+    if (c) sample(c, 'switch', { gain: 0.6 });
+  },
+
   /** Nicht erlaubt (z. B. nicht bedient) */
   nope() {
     const c = audio();
     if (!c) return;
+    if (sample(c, 'nope', { gain: 0.8 })) return;
     const at = c.currentTime;
     tone(c, at, 220, 0.08, 0.12, 'square');
     tone(c, at + 0.09, 196, 0.07, 0.16, 'square');
