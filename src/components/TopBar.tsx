@@ -23,10 +23,17 @@ export function TopBar({ children }: { children?: ReactNode }) {
   );
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 px-3 sm:gap-3 sm:px-4">
-      <Link to="/doppelkopf" className="flex items-center gap-2 text-white" data-tour="home">
-        <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="Doppelkopf" className="h-6 w-6" />
-        <span className="display hidden text-2xl sm:inline">Doppelkopf</span>
-      </Link>
+      {/* Kartenhaus / Doppelkopf: zurück zur Spielauswahl oder zur Doppelkopf-Startseite */}
+      <nav className="flex items-center gap-2 text-white" aria-label="Bereich">
+        <Link to="/" className="tag hidden text-[11px] tracking-[0.3em] text-white/60 transition-colors hover:text-white sm:inline" title="Zur Spielauswahl">
+          KARTENHAUS
+        </Link>
+        <span className="hidden text-white/30 sm:inline">/</span>
+        <Link to="/doppelkopf" className="flex items-center gap-2" data-tour="home">
+          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="Doppelkopf" className="h-6 w-6 sm:hidden" />
+          <span className="display hidden text-2xl uppercase sm:inline">Doppelkopf</span>
+        </Link>
+      </nav>
       <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">{children}</div>
       <button className="btn-ghost p-2" onClick={() => setSettingsOpen(true)} aria-label="Einstellungen" title="Einstellungen" data-tour="settings">
         <Settings className="h-5 w-5" />

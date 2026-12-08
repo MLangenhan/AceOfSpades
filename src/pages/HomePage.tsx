@@ -1,8 +1,9 @@
 import { DEFAULT_SETTINGS, normalizeSettings, type RuleSettings } from '@engine';
 import { AnimatePresence, motion } from 'motion/react';
-import { type FormEvent, lazy, Suspense, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { type FormEvent, useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, Plus } from 'lucide-react';
+import { KinoHero } from '../components/KinoHero';
 import { RulesForm } from '../components/RulesForm';
 import { arrowLink, SectionLabel } from '../components/SectionLabel';
 import { useToast } from '../components/Toast';
@@ -10,9 +11,6 @@ import { TopBar } from '../components/TopBar';
 import { useAuth } from '../lib/auth';
 import { useFx } from '../lib/prefs';
 import { api, supabase, type TableRow } from '../lib/supabase';
-
-// three.js nur laden, wenn die 3D-Szene wirklich gezeigt wird
-const CardScene = lazy(() => import('../components/CardScene'));
 
 const RULES_KEY = 'doko:lastRules';
 
@@ -34,6 +32,9 @@ export function HomePage() {
   const { profile, session } = useAuth();
   const effects = useFx('scene');
   const navigate = useNavigate();
+  // Von der Kartenhaus-Startseite kommend läuft der Übergang (rotes Feld zieht sich zurück)
+  const location = useLocation();
+  const [kino] = useState(() => Boolean((location.state as { kino?: boolean } | null)?.kino));
   const toast = useToast();
   const [rules, setRules] = useState<RuleSettings>(loadRules);
   const [name, setName] = useState('');
@@ -95,29 +96,12 @@ export function HomePage() {
   }
 
   return (
-    <div className="felt min-h-full">
-      <TopBar />
-      <section className="relative isolate overflow-hidden">
-        {effects && (
-          <div className="absolute inset-0 -z-10">
-            <Suspense fallback={null}>
-              <CardScene variant="banner" />
-            </Suspense>
-            {/* Links bleibt der Text auf ruhigem Grund */}
-            <div className="absolute inset-0 bg-gradient-to-r from-felt-900 via-felt-900/80 to-transparent" />
-          </div>
-        )}
-        <div className="mx-auto flex min-h-56 max-w-5xl flex-col justify-center px-4 py-10">
-          <motion.h1
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="display text-6xl text-white sm:text-8xl"
-          >
-            Hallo {profile?.display_name ?? ''}
-          </motion.h1>
-          <p className="tag mt-3 max-w-md text-[11px] text-white/55">Eröffne einen Tisch und schick den Link an deine Runde.</p>
-        </div>
-      </section>
+    <div className="kino-page min-h-full">
+      <KinoHero kino={kino} effects={effects} topBar={<TopBar />}>
+        <h1 className="display text-[clamp(4.5rem,13vw,10rem)] leading-[0.8] uppercase drop-shadow-[2px_8px_6px_rgba(0,0,0,0.35)]">Doppelkopf</h1>
+        <p className="display mt-4 text-3xl sm:text-4xl">Hallo {profile?.display_name ?? ''}</p>
+        <p className="tag mt-2 max-w-md text-[11px] opacity-70">Eröffne einen Tisch und schick den Link an deine Runde.</p>
+      </KinoHero>
       <main className="mx-auto max-w-5xl px-4 pb-20">
         <section className="grid grid-cols-[minmax(0,1fr)] gap-12 border-t border-white/[0.08] py-10 lg:grid-cols-[minmax(0,1fr)_17rem]">
           <form onSubmit={create}>
