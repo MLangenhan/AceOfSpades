@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { supabase } from './supabase';
 
 // Seasons: ein Monat je Season, Ranglistenpunkte je Spiel. Abgelaufene Seasons schließt
@@ -46,6 +46,23 @@ export const seasonBadgeKey = (game: SeasonGame, season: number, tier: SeasonTie
 export const seasonTitleKey = (game: SeasonGame, season: number) => `season_champion_${game === 'blackjack' ? 'bj' : 'dk'}_${season}`;
 
 let seasonsPromise: Promise<Season[]> | null = null;
+
+// Neu laden ohne Seitenwechsel: z. B. wenn eine Season abläuft, während die Seite offen ist
+let version = 0;
+const listeners = new Set<() => void>();
+export function refreshSeasons() {
+  seasonsPromise = null;
+  version++;
+  listeners.forEach((l) => l());
+}
+const useVersion = () =>
+  useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => version,
+  );
 function loadSeasons(): Promise<Season[]> {
   seasonsPromise ??= (async () => {
     await supabase.rpc('settle_seasons');
@@ -58,13 +75,14 @@ function loadSeasons(): Promise<Season[]> {
 /** Alle Seasons und die laufende */
 export function useSeasons() {
   const [all, setAll] = useState<Season[] | null>(null);
+  const v = useVersion();
   useEffect(() => {
     let live = true;
     void loadSeasons().then((s) => live && setAll(s));
     return () => {
       live = false;
     };
-  }, []);
+  }, [v]);
   const current = all?.find((s) => !s.closed_at) ?? null;
   return { all, current };
 }
@@ -85,6 +103,7 @@ export function useSeasonStandings(game: SeasonGame, season: number | null) {
 
 export function useMyRewards(uid: string | null | undefined) {
   const [rows, setRows] = useState<SeasonReward[] | null>(null);
+  const v = useVersion();
   useEffect(() => {
     if (!uid) return;
     let live = true;
@@ -97,7 +116,7 @@ export function useMyRewards(uid: string | null | undefined) {
     return () => {
       live = false;
     };
-  }, [uid]);
+  }, [uid, v]);
   return rows;
 }
 

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { seasonHue } from '../lib/cosmetics';
 import { openProfile } from '../lib/profileDialog';
-import { seasonTitleKey, type SeasonReward, TIER_LABEL, UNIT, useMyRewards, useSeasons } from '../lib/seasons';
+import { refreshSeasons, seasonTitleKey, type SeasonReward, TIER_LABEL, UNIT, useMyRewards, useSeasons } from '../lib/seasons';
 import { sound } from '../lib/sound';
 import { Confetti } from './Moments';
 import { Nametag } from './Nametag';
@@ -36,6 +36,21 @@ export function SeasonRecap() {
   const { all } = useSeasons();
   const rewards = useMyRewards(uid);
   const [closedFor, setClosedFor] = useState<number | null>(null);
+
+  // Läuft eine Season ab, während die Seite offen ist: beim Zurückkehren in den Tab und alle 5 Minuten nachsehen
+  const current = all?.find((s) => !s.closed_at);
+  useEffect(() => {
+    if (!uid || !current) return;
+    const check = () => {
+      if (document.visibilityState === 'visible' && new Date(current.ends_at).getTime() <= Date.now()) refreshSeasons();
+    };
+    const t = setInterval(check, 5 * 60_000);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [uid, current]);
 
   // Die zuletzt abgeschlossene Season mit eigener Platzierung, die man noch nicht gesehen hat
   const show = useMemo(() => {
