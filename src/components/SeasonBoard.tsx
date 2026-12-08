@@ -119,6 +119,7 @@ export function SeasonBoard({ game, me, limit = 10 }: { game: SeasonGame; me: st
         </p>
       )}
 
+      {game === 'doppelkopf' && <p className="mt-2 text-xs text-white/40">Spiele mit Bots zählen nicht für die Season.</p>}
       <ul className="mt-5 grid gap-2 sm:grid-cols-2">
         {REWARDS.map(([tier, text]) => (
           <li key={tier} className="flex items-center gap-2.5 text-xs text-white/60">
