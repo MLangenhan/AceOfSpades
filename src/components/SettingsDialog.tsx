@@ -1,5 +1,6 @@
 import { Club, Keyboard, type LucideIcon, Settings2, SlidersHorizontal, Spade, Sparkles, Volume2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { createPortal } from 'react-dom';
 import { type ReactNode, useEffect, useState } from 'react';
 import { FX_LABELS, type FxKey, HAND_SORT_LABELS, type HandSort, setAllFx, setFx, usePrefs } from '../lib/prefs';
 import { useAllCardOrders } from '../lib/cardOrder';
@@ -76,7 +77,8 @@ export function SettingsDialog({ open, onClose, scope: initialScope = 'all' }: {
   const tabs = TABS[scope];
   const game = scope === 'all' ? null : scope;
 
-  return (
+  // Im Portal: Seiten mit eigener Ebene (z. B. der schräge Kopf auf der Doppelkopf-Seite) können den Dialog sonst überdecken
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div
@@ -179,7 +181,8 @@ export function SettingsDialog({ open, onClose, scope: initialScope = 'all' }: {
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }
 

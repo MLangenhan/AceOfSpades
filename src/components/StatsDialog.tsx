@@ -1,6 +1,7 @@
 import { ArrowLeft, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { StatsContent } from './StatsContent';
 import { AchievementsContent } from '../pages/AchievementsPage';
 
@@ -13,7 +14,7 @@ export function StatsDialog({ open, onClose, view = 'stats' }: { open: boolean; 
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
-  return (
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div
@@ -49,6 +50,7 @@ export function StatsDialog({ open, onClose, view = 'stats' }: { open: boolean; 
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }
