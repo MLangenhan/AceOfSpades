@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MODES } from './modes';
-import { Motif, PANEL, PAPER } from './TitelLab';
-import { FilmGrain } from './FakeFilm';
+import { MODES } from './lab/modes';
+import { Motif, PANEL } from './lab/TitelLab';
+import { FilmGrain } from './lab/FakeFilm';
 
-// Vorschau B2 „Titelsequenz, Kino“: dieselben Scherenschnitt-Felder wie B, aber gefilmt.
+// Startseite „Kartenhaus“ (aus Lab-Entwurf B2): Scherenschnitt-Felder wie in B, aber gefilmt.
 // Ein Projektor-Lichtkegel fällt auf das gewählte Feld, der Rest liegt im Schatten
 // (Teal-Orange-Grading über eine Multiply-Ebene). Staub schwebt im Licht, Funken steigen
 // vom Motiv auf, beim Start „belichtet“ das Bild über, beim Klick blitzt es weiß ab.
@@ -41,7 +41,7 @@ function glowSprite(rgb: string) {
 interface Dust { x: number; y: number; z: number; vx: number; vy: number; ph: number }
 interface Spark { x: number; y: number; vx: number; vy: number; life: number; max: number; s: number; warm: boolean }
 
-export function TitelKinoLab() {
+export function StartPage() {
   const [hover, setHover] = useState<number | null>(null);
   const navigate = useNavigate();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -49,10 +49,35 @@ export function TitelKinoLab() {
   const shadeRef = useRef<HTMLCanvasElement>(null);
   const lightRef = useRef<HTMLCanvasElement>(null);
   const hoverRef = useRef<number | null>(null);
+  const litRef = useRef<number | null>(null);
   const flashRef = useRef(0);
   const burstRef = useRef<{ x: number; y: number } | null>(null);
   const mouseRef = useRef({ x: -999, y: -999 });
+  // Leerlauf: ohne Maus wandert das Licht von Feld zu Feld und spielt dort das Motiv ab
+  const [idle, setIdle] = useState<number | null>(null);
+  useEffect(() => {
+    if (hover !== null) {
+      setIdle(null);
+      return;
+    }
+    let n = -1;
+    let iv = 0;
+    const start = window.setTimeout(() => {
+      const step = () => {
+        n = (n + 1) % MODES.length;
+        setIdle(n);
+      };
+      step();
+      iv = window.setInterval(step, 3400);
+    }, 1800);
+    return () => {
+      clearTimeout(start);
+      clearInterval(iv);
+    };
+  }, [hover]);
+  const lit = hover ?? idle;
   hoverRef.current = hover;
+  litRef.current = lit;
 
   useEffect(() => {
     const root = rootRef.current!;
@@ -112,7 +137,8 @@ export function TitelKinoLab() {
       last = now;
       const t = (now - t0) / 1000;
       frame++;
-      const h = hoverRef.current;
+      const h = litRef.current;
+      const chosen = hoverRef.current !== null;
       const k = 1 - Math.exp(-dt * 4);
 
       // Ziel des Lichtkegels: gewähltes Feld, sonst langsam suchend über alle vier
@@ -124,7 +150,7 @@ export function TitelKinoLab() {
       }
       cone.top += (tgt.top - cone.top) * k;
       cone.bot += (tgt.bot - cone.bot) * k;
-      cone.str += ((h !== null ? 1 : 0.55) - cone.str) * k;
+      cone.str += ((chosen ? 1 : h !== null ? 0.8 : 0.55) - cone.str) * k;
       cone.width += ((h !== null ? 1 : 1.6) - cone.width) * k;
       // Projektor-Flackern im 24-fps-Takt
       if (frame % 2 === 0) flick = 1 + (Math.random() - 0.5) * 0.05 + Math.sin(t * 31) * 0.01;
@@ -134,7 +160,7 @@ export function TitelKinoLab() {
       const intro = t < 2.4 ? smooth(0, 0.5, t) * (1 + 1.6 * Math.exp(-((t - 0.9) ** 2) / 0.06)) : 1;
 
       // --- Schatten (Multiply): Grundlicht + Kegel, Teal in den Schatten, warm im Licht
-      const ambient = h !== null ? 0.5 : 0.66;
+      const ambient = chosen ? 0.5 : 0.6;
       const sd = sImg.data, hd = hImg.data;
       for (let gy = 0; gy < GH; gy++) {
         const v = gy / (GH - 1);
@@ -205,7 +231,7 @@ export function TitelKinoLab() {
       }
 
       // Funken: steigen vom beleuchteten Motiv auf
-      if (h !== null && Math.random() < dt * 22) {
+      if (h !== null && Math.random() < dt * (chosen ? 22 : 12)) {
         const ax = panelAxis(h);
         const v = 0.3 + Math.random() * 0.25;
         const u = ax.top + (ax.bot - ax.top) * v + (Math.random() - 0.5) * 0.09;
@@ -278,7 +304,7 @@ export function TitelKinoLab() {
     burstRef.current = { x: e.clientX - r.left, y: e.clientY - r.top };
     if (MODES[i].live) {
       flashRef.current = 1.4;
-      setTimeout(() => navigate('/'), 550);
+      setTimeout(() => navigate('/doppelkopf'), 550);
     } else flashRef.current = 0.35;
   };
 
@@ -297,8 +323,8 @@ export function TitelKinoLab() {
             const c = PANEL[m.key];
             const l0 = i === 0 ? -10 : B[i];
             const r0 = i === 3 ? 110 : B[i + 1];
-            const on = hover === i;
-            const dim = hover !== null && !on;
+            const on = lit === i;
+            const dim = lit !== null && !on;
             return (
               <button
                 key={m.key}
@@ -327,15 +353,16 @@ export function TitelKinoLab() {
                     transition: 'filter .6s',
                   }}
                 >
-                  <Motif k={m.key} on={on} c={c} />
+                  <g style={{ animation: `bob ${5 + i * 0.6}s ease-in-out ${-i * 1.3}s infinite`, transformBox: 'fill-box', transformOrigin: 'center' }}>
+                    <Motif k={m.key} on={on} c={c} />
+                  </g>
                 </svg>
                 <div
                   className="absolute bottom-[9%] text-center"
                   style={{ left: `${i === 0 ? 11 : (B[i] + B[i + 1]) / 2 - 3}%`, transform: 'translateX(-50%)', color: c.fg }}
                 >
-                  <div className="tag text-[10px] tracking-[0.4em] opacity-70">{m.live ? 'JETZT SPIELEN' : 'DEMNÄCHST'}</div>
                   <div
-                    className="mt-1 leading-[0.85] transition-transform duration-300"
+                    className="leading-[0.85] transition-transform duration-300"
                     style={{
                       fontFamily: '"Big Shoulders Display", sans-serif',
                       fontWeight: 800,
@@ -368,21 +395,15 @@ export function TitelKinoLab() {
       <canvas ref={lightRef} className="pointer-events-none absolute inset-0 h-full w-full mix-blend-screen" />
       <FilmGrain opacity={0.16} />
 
-      {/* Kinobalken und Vorspann */}
+      {/* Kinobalken */}
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[5.5vh] bg-black animate-[barTop_1.6s_cubic-bezier(.7,0,.2,1)_both]" />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[5.5vh] bg-black animate-[barBot_1.6s_cubic-bezier(.7,0,.2,1)_both]" />
-      <div className="pointer-events-none absolute inset-x-0 top-[1.7vh] text-center animate-[credit_3s_ease-out_both]" style={{ color: PAPER }}>
-        <span className="tag text-[11px] tracking-[0.6em] opacity-80">KARTENHAUS PRÄSENTIERT</span>
-      </div>
-      <span className="tag pointer-events-none absolute right-4 bottom-[1.6vh] text-[9px]" style={{ color: PAPER, opacity: 0.4 }}>
-        Vorschau B2
-      </span>
       <style>{`
         @keyframes cutIn { from { opacity: 0; transform: translateY(6%) } to { opacity: 1; transform: none } }
         @keyframes push { from { transform: scale(1) } to { transform: scale(1.035) translate(-0.4%, 0.3%) } }
         @keyframes barTop { from { height: 50vh } to { height: 5.5vh } }
         @keyframes barBot { from { height: 50vh } to { height: 5.5vh } }
-        @keyframes credit { 0%, 35% { opacity: 0; letter-spacing: 1.2em } 100% { opacity: 1 } }
+        @keyframes bob { 0%, 100% { transform: translateY(0) rotate(0deg) } 50% { transform: translateY(-7px) rotate(-1.2deg) } }
       `}</style>
     </div>
   );

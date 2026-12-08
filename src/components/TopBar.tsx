@@ -23,7 +23,7 @@ export function TopBar({ children }: { children?: ReactNode }) {
   );
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 px-3 sm:gap-3 sm:px-4">
-      <Link to="/" className="flex items-center gap-2 text-white" data-tour="home">
+      <Link to="/doppelkopf" className="flex items-center gap-2 text-white" data-tour="home">
         <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="Doppelkopf" className="h-6 w-6" />
         <span className="display hidden text-2xl sm:inline">Doppelkopf</span>
       </Link>

@@ -8,7 +8,7 @@ import { HoloLab } from './pages/lab/HoloLab';
 import { LabIndex } from './pages/lab/LabIndex';
 import { LeinwandLab } from './pages/lab/LeinwandLab';
 import { TitelLab } from './pages/lab/TitelLab';
-import { TitelKinoLab } from './pages/lab/TitelKinoLab';
+import { StartPage } from './pages/StartPage';
 import { OrbitLab } from './pages/lab/OrbitLab';
 import { SalonLab } from './pages/lab/SalonLab';
 import { SaloonLab } from './pages/lab/SaloonLab';
@@ -88,10 +88,12 @@ export function App() {
               <Route path="/lab/saloon" element={<SaloonLab />} />
               <Route path="/lab/leinwand" element={<LeinwandLab />} />
               <Route path="/lab/titel" element={<TitelLab />} />
-              <Route path="/lab/kino" element={<TitelKinoLab />} />
+              <Route path="/lab/kino" element={<StartPage />} />
               <Route path="/lab/holo" element={<HoloLab />} />
+              {/* Startseite: Auswahl der Spiele; Doppelkopf liegt unter /doppelkopf */}
+              <Route path="/" element={<StartPage />} />
               <Route
-                path="/"
+                path="/doppelkopf"
                 element={
                   <RequireAuth>
                     <HomePage />

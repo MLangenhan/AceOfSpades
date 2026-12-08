@@ -37,7 +37,7 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
-  const from = (location.state as { from?: string } | null)?.from ?? '/';
+  const from = (location.state as { from?: string } | null)?.from ?? '/doppelkopf';
   if (session) return <Navigate to={from} replace />;
 
   async function submit(e: FormEvent) {
