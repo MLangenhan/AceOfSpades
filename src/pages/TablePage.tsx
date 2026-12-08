@@ -72,7 +72,7 @@ export function TablePage() {
     else if (wasMember.current && !t.loading && t.members.length > 0) {
       wasMember.current = false;
       toast('Du wurdest vom Tisch genommen', 'info');
-      navigate('/');
+      navigate('/doppelkopf');
     }
   }, [myMember, t.loading, t.members.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const spectatorMember = t.members.find((m) => m.spectator);
@@ -111,7 +111,7 @@ export function TablePage() {
         <div className="grid flex-1 place-items-center px-4">
           <div className="panel max-w-md p-6 text-center">
             <p className="text-lg font-semibold">{t.error ?? 'Tisch nicht gefunden'}</p>
-            <Link to="/" className="btn-primary mt-4">
+            <Link to="/doppelkopf" className="btn-primary mt-4">
               Zur Startseite
             </Link>
           </div>
@@ -165,7 +165,7 @@ export function TablePage() {
               run(async () => {
                 wasMember.current = false; // selbst gegangen, nicht entfernt
                 await api.leaveTable(table.id);
-                navigate('/');
+                navigate('/doppelkopf');
               })
             }
           />
@@ -185,7 +185,7 @@ export function TablePage() {
           act={t.act}
           startGame={t.startGame}
           onShowLobby={() => setLobby(true)}
-          onLeave={() => navigate('/')}
+          onLeave={() => navigate('/doppelkopf')}
           reactions={reactions}
           achievementFeed={achievementFeed}
           onAbort={() => run(() => api.abortGame(t.game!.id))}

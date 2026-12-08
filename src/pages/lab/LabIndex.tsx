@@ -8,6 +8,10 @@ export function LabIndex() {
     ['/lab/sturm', 'Kartensturm', 'Ein Schwarm formt das Spiel'],
     ['/lab/salon', 'Salon', 'Spotlicht, schwebende Karten, ein Raum der lebt'],
     ['/lab/saloon', 'Saloon-Fahrt', 'Von Tisch zu Tisch, jedes Spiel als Szene'],
+    ['/lab/leinwand', 'A · Vier Leinwände', 'Vier Filmstreifen, einer öffnet sich'],
+    ['/lab/titel', 'B · Titelsequenz', 'Grafischer Filmvorspann, Scherenschnitt'],
+    ['/lab/kino', 'B2 · Titelsequenz, Kino', 'Scherenschnitt mit Lichtkegel, Staub, Belichtung'],
+    ['/lab/holo', 'C · Holo-Karten', 'Sammelkarten vor Filmkulisse'],
   ];
   return (
     <div className="grid h-full place-items-center bg-black p-8 text-white">

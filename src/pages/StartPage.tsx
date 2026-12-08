@@ -1,0 +1,410 @@
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { MODES } from './lab/modes';
+import { Motif, PANEL } from './lab/TitelLab';
+import { FilmGrain } from './lab/FakeFilm';
+
+// Startseite „Kartenhaus“ (aus Lab-Entwurf B2): Scherenschnitt-Felder wie in B, aber gefilmt.
+// Ein Projektor-Lichtkegel fällt auf das gewählte Feld, der Rest liegt im Schatten
+// (Teal-Orange-Grading über eine Multiply-Ebene). Staub schwebt im Licht, Funken steigen
+// vom Motiv auf, beim Start „belichtet“ das Bild über, beim Klick blitzt es weiß ab.
+// Alles prozedural – keine Bilder, keine Videos.
+
+const B = [0, 25, 50, 75, 100];
+const S = 4; // Schräge der Felder in %
+
+/** Mitte eines Feldes oben/unten (0..1), Feld 0 ist links angeschnitten */
+function panelAxis(i: number) {
+  const mid = i === 0 ? 12 : (B[i] + B[i + 1]) / 2;
+  return { top: (mid + S) / 100, bot: (mid - S) / 100 };
+}
+
+const smooth = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** Weicher Leuchtpunkt als Vorlage für Staub und Funken */
+function glowSprite(rgb: string) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, `rgba(${rgb},1)`);
+  gr.addColorStop(0.25, `rgba(${rgb},0.55)`);
+  gr.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 64, 64);
+  return c;
+}
+
+interface Dust { x: number; y: number; z: number; vx: number; vy: number; ph: number }
+interface Spark { x: number; y: number; vx: number; vy: number; life: number; max: number; s: number; warm: boolean }
+
+export function StartPage() {
+  const [hover, setHover] = useState<number | null>(null);
+  const navigate = useNavigate();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const weaveRef = useRef<HTMLDivElement>(null);
+  const shadeRef = useRef<HTMLCanvasElement>(null);
+  const lightRef = useRef<HTMLCanvasElement>(null);
+  const hoverRef = useRef<number | null>(null);
+  const litRef = useRef<number | null>(null);
+  const flashRef = useRef(0);
+  const burstRef = useRef<{ x: number; y: number } | null>(null);
+  const mouseRef = useRef({ x: -999, y: -999 });
+  // Leerlauf: ohne Maus wandert das Licht von Feld zu Feld und spielt dort das Motiv ab
+  const [idle, setIdle] = useState<number | null>(null);
+  useEffect(() => {
+    if (hover !== null) {
+      setIdle(null);
+      return;
+    }
+    let n = -1;
+    let iv = 0;
+    const start = window.setTimeout(() => {
+      const step = () => {
+        n = (n + 1) % MODES.length;
+        setIdle(n);
+      };
+      step();
+      iv = window.setInterval(step, 3400);
+    }, 1800);
+    return () => {
+      clearTimeout(start);
+      clearInterval(iv);
+    };
+  }, [hover]);
+  const lit = hover ?? idle;
+  hoverRef.current = hover;
+  litRef.current = lit;
+
+  useEffect(() => {
+    const root = rootRef.current!;
+    const shade = shadeRef.current!;
+    const light = lightRef.current!;
+    const sg = shade.getContext('2d')!;
+    const lg = light.getContext('2d')!;
+    // Licht und Schatten werden klein gerechnet und weich hochskaliert
+    const GW = 128, GH = 80;
+    const shadeLo = document.createElement('canvas');
+    const hazeLo = document.createElement('canvas');
+    shadeLo.width = hazeLo.width = GW;
+    shadeLo.height = hazeLo.height = GH;
+    const sLo = shadeLo.getContext('2d')!;
+    const hLo = hazeLo.getContext('2d')!;
+    const sImg = sLo.createImageData(GW, GH);
+    const hImg = hLo.createImageData(GW, GH);
+    const dustSprite = glowSprite('255,236,205');
+    const warmSprite = glowSprite('255,170,90');
+    const paleSprite = glowSprite('255,245,225');
+
+    let W = 0, H = 0;
+    const resize = () => {
+      W = root.clientWidth;
+      H = root.clientHeight;
+      for (const c of [shade, light]) {
+        c.width = W;
+        c.height = H;
+      }
+    };
+    resize();
+    window.addEventListener('resize', resize);
+
+    const dust: Dust[] = Array.from({ length: 320 }, () => ({
+      x: Math.random(), y: Math.random(), z: Math.random(),
+      vx: (Math.random() - 0.5) * 0.00006, vy: (Math.random() - 0.5) * 0.00006, ph: Math.random() * 6.28,
+    }));
+    const bokeh = Array.from({ length: 7 }, () => ({ x: Math.random(), y: Math.random(), r: 40 + Math.random() * 90, v: (Math.random() - 0.5) * 0.00003 }));
+    const sparks: Spark[] = [];
+
+    // Lichtkegel: Achse oben/unten, Stärke – alles weich nachgeführt
+    const cone = { top: 0.5, bot: 0.5, str: 0.4, width: 1 };
+    let t0 = performance.now();
+    let last = t0;
+    let frame = 0;
+    let flick = 1;
+    let raf = 0;
+
+    const coneAt = (u: number, v: number) => {
+      const cx = cone.top + (cone.bot - cone.top) * v;
+      const hw = (0.05 + 0.13 * v) * cone.width;
+      return smooth(1.15, 0.15, Math.abs(u - cx) / hw);
+    };
+
+    const loop = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const t = (now - t0) / 1000;
+      frame++;
+      const h = litRef.current;
+      const chosen = hoverRef.current !== null;
+      const k = 1 - Math.exp(-dt * 4);
+
+      // Ziel des Lichtkegels: gewähltes Feld, sonst langsam suchend über alle vier
+      let tgt: { top: number; bot: number };
+      if (h !== null) tgt = panelAxis(h);
+      else {
+        const w = 0.5 + Math.sin(t * 0.23) * 0.3;
+        tgt = { top: w + 0.04, bot: w - 0.04 };
+      }
+      cone.top += (tgt.top - cone.top) * k;
+      cone.bot += (tgt.bot - cone.bot) * k;
+      cone.str += ((chosen ? 1 : h !== null ? 0.8 : 0.55) - cone.str) * k;
+      cone.width += ((h !== null ? 1 : 1.6) - cone.width) * k;
+      // Projektor-Flackern im 24-fps-Takt
+      if (frame % 2 === 0) flick = 1 + (Math.random() - 0.5) * 0.05 + Math.sin(t * 31) * 0.01;
+      flashRef.current *= Math.exp(-dt * 3.2);
+      const flash = flashRef.current;
+      // Einblendung: aus dem Schwarz heraus überbelichten, dann setzen
+      const intro = t < 2.4 ? smooth(0, 0.5, t) * (1 + 1.6 * Math.exp(-((t - 0.9) ** 2) / 0.06)) : 1;
+
+      // --- Schatten (Multiply): Grundlicht + Kegel, Teal in den Schatten, warm im Licht
+      const ambient = chosen ? 0.5 : 0.6;
+      const sd = sImg.data, hd = hImg.data;
+      for (let gy = 0; gy < GH; gy++) {
+        const v = gy / (GH - 1);
+        for (let gx = 0; gx < GW; gx++) {
+          const u = gx / (GW - 1);
+          const c = coneAt(u, v) * cone.str * flick;
+          const vig = 1 - 0.6 * ((u - 0.5) ** 2 * 1.3 + (v - 0.45) ** 2 * 1.1);
+          const L = Math.min(1, ((ambient + c * 0.7) * vig) * intro + flash);
+          const warm = Math.min(1, c * 1.2);
+          const o = (gy * GW + gx) * 4;
+          sd[o] = 255 * Math.min(1, L * (0.8 + 0.2 * warm));
+          sd[o + 1] = 255 * Math.min(1, L * (0.9 + 0.08 * warm));
+          sd[o + 2] = 255 * Math.min(1, L * (1 - 0.12 * warm));
+          sd[o + 3] = 255;
+          // Dunst im Kegel, oben dichter (Projektor-Strahl)
+          const haze = c * (0.32 - 0.16 * v) * intro;
+          hd[o] = 255; hd[o + 1] = 205; hd[o + 2] = 150;
+          hd[o + 3] = 255 * Math.min(1, haze + flash * 0.9);
+        }
+      }
+      sLo.putImageData(sImg, 0, 0);
+      hLo.putImageData(hImg, 0, 0);
+      sg.imageSmoothingEnabled = lg.imageSmoothingEnabled = true;
+      sg.clearRect(0, 0, W, H);
+      sg.drawImage(shadeLo, 0, 0, W, H);
+
+      // --- Licht (Screen): Dunst, Bokeh, Staub, Funken, Anamorph-Streifen
+      lg.clearRect(0, 0, W, H);
+      lg.globalCompositeOperation = 'source-over';
+      lg.drawImage(hazeLo, 0, 0, W, H);
+      lg.globalCompositeOperation = 'lighter';
+
+      for (const b of bokeh) {
+        b.x += b.v;
+        if (b.x < -0.2) b.x = 1.2;
+        if (b.x > 1.2) b.x = -0.2;
+        const c = coneAt(b.x, b.y);
+        lg.globalAlpha = (0.025 + c * 0.07 * cone.str) * intro;
+        lg.drawImage(paleSprite, b.x * W - b.r, b.y * H - b.r, b.r * 2, b.r * 2);
+      }
+
+      const mx = mouseRef.current.x / W, my = mouseRef.current.y / H;
+      for (const p of dust) {
+        p.ph += dt * (0.4 + p.z);
+        p.vx += (Math.random() - 0.5) * 0.000004 + Math.sin(p.ph) * 0.0000015;
+        p.vy += (Math.random() - 0.5) * 0.000004 - 0.0000006;
+        // Mit der Maus durch den Staub wischen (wirbelt nur, wählt nichts)
+        const dx = p.x - mx, dy = (p.y - my) * (H / W);
+        const d2 = dx * dx + dy * dy;
+        if (d2 < 0.006) {
+          const f = (0.006 - d2) * 0.012;
+          p.vx += dx * f - dy * f * 1.6;
+          p.vy += dy * f + dx * f * 1.6;
+        }
+        p.vx *= 0.985;
+        p.vy *= 0.985;
+        p.x += p.vx * dt * 60;
+        p.y += p.vy * dt * 60;
+        if (p.x < -0.02) p.x = 1.02; else if (p.x > 1.02) p.x = -0.02;
+        if (p.y < -0.02) p.y = 1.02; else if (p.y > 1.02) p.y = -0.02;
+        const c = coneAt(p.x, p.y) * cone.str;
+        const a = (0.04 + c * 0.95) * (0.6 + 0.4 * Math.sin(p.ph * 3)) * intro;
+        if (a < 0.02) continue;
+        const near = p.z > 0.93; // nah vor der Linse: groß und unscharf
+        const s = near ? 14 + p.z * 18 : 1.2 + p.z * 4.5;
+        lg.globalAlpha = near ? a * 0.18 : a;
+        lg.drawImage(dustSprite, p.x * W - s, p.y * H - s, s * 2, s * 2);
+      }
+
+      // Funken: steigen vom beleuchteten Motiv auf
+      if (h !== null && Math.random() < dt * (chosen ? 22 : 12)) {
+        const ax = panelAxis(h);
+        const v = 0.3 + Math.random() * 0.25;
+        const u = ax.top + (ax.bot - ax.top) * v + (Math.random() - 0.5) * 0.09;
+        sparks.push({ x: u * W, y: v * H, vx: (Math.random() - 0.5) * 20, vy: -20 - Math.random() * 45, life: 0, max: 1.6 + Math.random() * 2.2, s: 2 + Math.random() * 4, warm: Math.random() < 0.8 });
+      }
+      const bu = burstRef.current;
+      if (bu) {
+        for (let i = 0; i < 120; i++) {
+          const a = Math.random() * 6.28, sp = 80 + Math.random() * 520;
+          sparks.push({ x: bu.x, y: bu.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, life: 0, max: 0.6 + Math.random() * 1.2, s: 2 + Math.random() * 5, warm: Math.random() < 0.7 });
+        }
+        burstRef.current = null;
+      }
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const p = sparks[i];
+        p.life += dt;
+        if (p.life > p.max) {
+          sparks.splice(i, 1);
+          continue;
+        }
+        p.vx += Math.sin(p.life * 5 + i) * 30 * dt;
+        p.vx *= 1 - dt * 1.5;
+        p.vy = p.vy * (1 - dt * 1.5) - 12 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        const f = 1 - p.life / p.max;
+        lg.globalAlpha = f * f * 0.9;
+        const s = p.s * (0.6 + f);
+        lg.drawImage(p.warm ? warmSprite : paleSprite, p.x - s * 2, p.y - s * 2, s * 4, s * 4);
+      }
+
+      // Anamorpher Streifen dort, wo der Strahl ins Bild tritt
+      const fy = H * 0.1, fx = cone.top * W;
+      const fa = 0.32 * cone.str * flick * intro;
+      lg.globalAlpha = fa;
+      const fl = lg.createLinearGradient(0, 0, W, 0);
+      const ft = Math.max(0.26, Math.min(0.74, cone.top));
+      fl.addColorStop(ft - 0.25, 'rgba(90,150,255,0)');
+      fl.addColorStop(ft, 'rgba(170,210,255,0.9)');
+      fl.addColorStop(ft + 0.25, 'rgba(90,150,255,0)');
+      lg.fillStyle = fl;
+      lg.fillRect(0, fy - 1.2, W, 2.4);
+      lg.globalAlpha = fa * 0.9;
+      lg.drawImage(paleSprite, fx - 90, fy - 90, 180, 180);
+      lg.globalAlpha = 1;
+      lg.globalCompositeOperation = 'source-over';
+
+      // Bildstand-Wackeln wie bei einer Filmrolle
+      if (frame % 2 === 0 && weaveRef.current) {
+        weaveRef.current.style.transform = `translate(${(Math.random() - 0.5) * 1.2}px, ${(Math.random() - 0.5) * 1.6}px)`;
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', resize);
+    };
+  }, []);
+
+  const onMove = (e: React.PointerEvent) => {
+    const r = rootRef.current!.getBoundingClientRect();
+    mouseRef.current = { x: e.clientX - r.left, y: e.clientY - r.top };
+    rootRef.current!.style.setProperty('--px', String(((e.clientX - r.left) / r.width - 0.5) * 2));
+    rootRef.current!.style.setProperty('--py', String(((e.clientY - r.top) / r.height - 0.5) * 2));
+  };
+
+  const pick = (i: number, e: React.MouseEvent) => {
+    const r = rootRef.current!.getBoundingClientRect();
+    burstRef.current = { x: e.clientX - r.left, y: e.clientY - r.top };
+    if (MODES[i].live) {
+      flashRef.current = 1.4;
+      setTimeout(() => navigate('/doppelkopf'), 550);
+    } else flashRef.current = 0.35;
+  };
+
+  return (
+    <div ref={rootRef} onPointerMove={onMove} className="relative h-full w-full overflow-hidden select-none" style={{ background: '#050403' }}>
+      <svg width="0" height="0" className="absolute">
+        <filter id="cut">
+          <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="3" />
+          <feDisplacementMap in="SourceGraphic" scale="4" />
+        </filter>
+      </svg>
+      <div ref={weaveRef} className="absolute inset-0">
+        {/* langsame Kamerafahrt nach vorn */}
+        <div className="absolute inset-[-2%] animate-[push_24s_ease-in-out_infinite_alternate]">
+          {MODES.map((m, i) => {
+            const c = PANEL[m.key];
+            const l0 = i === 0 ? -10 : B[i];
+            const r0 = i === 3 ? 110 : B[i + 1];
+            const on = lit === i;
+            const dim = lit !== null && !on;
+            return (
+              <button
+                key={m.key}
+                onPointerEnter={() => setHover(i)}
+                onPointerLeave={() => setHover(null)}
+                onFocus={() => setHover(i)}
+                onBlur={() => setHover(null)}
+                onClick={(e) => pick(i, e)}
+                className="absolute inset-0 outline-none"
+                style={{
+                  background: c.bg,
+                  clipPath: `polygon(${l0 + S}% 0, ${r0 + S}% 0, ${r0 - S}% 100%, ${l0 - S}% 100%)`,
+                  animation: `cutIn 0.5s steps(4) ${0.5 + i * 0.18}s both`,
+                  filter: dim ? 'saturate(0.7)' : 'none',
+                  transition: 'filter .8s',
+                }}
+              >
+                <svg
+                  viewBox="0 0 200 300"
+                  className="absolute top-[12%] h-[56%]"
+                  style={{
+                    left: `${i === 0 ? 13 : (B[i] + B[i + 1]) / 2}%`,
+                    overflow: 'visible',
+                    transform: `translate(calc(-50% + var(--px, 0) * ${on ? 18 : 8}px), calc(var(--py, 0) * ${on ? 12 : 5}px))`,
+                    filter: `drop-shadow(${on ? 6 : 3}px ${on ? 22 : 9}px ${on ? 14 : 5}px rgba(0,0,0,${on ? 0.55 : 0.4}))`,
+                    transition: 'filter .6s',
+                  }}
+                >
+                  <g style={{ animation: `bob ${5 + i * 0.6}s ease-in-out ${-i * 1.3}s infinite`, transformBox: 'fill-box', transformOrigin: 'center' }}>
+                    <Motif k={m.key} on={on} c={c} />
+                  </g>
+                </svg>
+                <div
+                  className="absolute bottom-[9%] text-center"
+                  style={{ left: `${i === 0 ? 11 : (B[i] + B[i + 1]) / 2 - 3}%`, transform: 'translateX(-50%)', color: c.fg }}
+                >
+                  <div
+                    className="leading-[0.85] transition-transform duration-300"
+                    style={{
+                      fontFamily: '"Big Shoulders Display", sans-serif',
+                      fontWeight: 800,
+                      fontSize: 'clamp(2rem,4vw,4.6rem)',
+                      textTransform: 'uppercase',
+                      transform: on ? 'scale(1.08) rotate(-2deg)' : 'none',
+                      filter: `drop-shadow(2px ${on ? 10 : 4}px ${on ? 8 : 3}px rgba(0,0,0,.45))`,
+                    }}
+                  >
+                    {m.title}
+                  </div>
+                  <div className="tag mt-2 text-[10px] tracking-[0.3em] opacity-60">{m.players.toUpperCase()}</div>
+                </div>
+              </button>
+            );
+          })}
+          {/* Papierstruktur */}
+          <div
+            className="pointer-events-none absolute inset-0 opacity-25 mix-blend-multiply"
+            style={{
+              backgroundImage:
+                "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='p'><feTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3'/><feColorMatrix values='0 0 0 0 0.5  0 0 0 0 0.45  0 0 0 0 0.4  0 0 0 0.9 0'/></filter><rect width='100%' height='100%' filter='url(%23p)'/></svg>\")",
+            }}
+          />
+        </div>
+      </div>
+
+      {/* Belichtung: Schatten multipliziert, Licht addiert */}
+      <canvas ref={shadeRef} className="pointer-events-none absolute inset-0 h-full w-full mix-blend-multiply" />
+      <canvas ref={lightRef} className="pointer-events-none absolute inset-0 h-full w-full mix-blend-screen" />
+      <FilmGrain opacity={0.16} />
+
+      {/* Kinobalken */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[5.5vh] bg-black animate-[barTop_1.6s_cubic-bezier(.7,0,.2,1)_both]" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[5.5vh] bg-black animate-[barBot_1.6s_cubic-bezier(.7,0,.2,1)_both]" />
+      <style>{`
+        @keyframes cutIn { from { opacity: 0; transform: translateY(6%) } to { opacity: 1; transform: none } }
+        @keyframes push { from { transform: scale(1) } to { transform: scale(1.035) translate(-0.4%, 0.3%) } }
+        @keyframes barTop { from { height: 50vh } to { height: 5.5vh } }
+        @keyframes barBot { from { height: 50vh } to { height: 5.5vh } }
+        @keyframes bob { 0%, 100% { transform: translateY(0) rotate(0deg) } 50% { transform: translateY(-7px) rotate(-1.2deg) } }
+      `}</style>
+    </div>
+  );
+}

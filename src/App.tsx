@@ -4,7 +4,11 @@ import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-d
 import { AuthProvider, useAuth } from './lib/auth';
 import { useGamepad } from './lib/gamepad';
 import { usePersonalSync } from './lib/personalSync';
+import { HoloLab } from './pages/lab/HoloLab';
 import { LabIndex } from './pages/lab/LabIndex';
+import { LeinwandLab } from './pages/lab/LeinwandLab';
+import { TitelLab } from './pages/lab/TitelLab';
+import { StartPage } from './pages/StartPage';
 import { OrbitLab } from './pages/lab/OrbitLab';
 import { SalonLab } from './pages/lab/SalonLab';
 import { SaloonLab } from './pages/lab/SaloonLab';
@@ -82,8 +86,14 @@ export function App() {
               <Route path="/lab/sturm" element={<StormLab />} />
               <Route path="/lab/salon" element={<SalonLab />} />
               <Route path="/lab/saloon" element={<SaloonLab />} />
+              <Route path="/lab/leinwand" element={<LeinwandLab />} />
+              <Route path="/lab/titel" element={<TitelLab />} />
+              <Route path="/lab/kino" element={<StartPage />} />
+              <Route path="/lab/holo" element={<HoloLab />} />
+              {/* Startseite: Auswahl der Spiele; Doppelkopf liegt unter /doppelkopf */}
+              <Route path="/" element={<StartPage />} />
               <Route
-                path="/"
+                path="/doppelkopf"
                 element={
                   <RequireAuth>
                     <HomePage />
