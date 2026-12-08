@@ -6,19 +6,19 @@ import { MODES, type Mode } from './modes';
 // flache Farben, Papier). Vier schräg geschnittene Felder, jedes ein Spiel; Drüberfahren
 // lässt die Formen im Feld spielen. Komplett ohne Bilder – nur Vektorformen und Schrift.
 
-const PAPER = '#efe6d2';
-const INK = '#1b1712';
+export const PAPER = '#efe6d2';
+export const INK = '#1b1712';
 const RED = '#c8341f';
 const MUSTARD = '#e0a526';
 
-const PANEL: Record<Mode['key'], { bg: string; fg: string; accent: string }> = {
+export const PANEL: Record<Mode['key'], { bg: string; fg: string; accent: string }> = {
   doppelkopf: { bg: RED, fg: PAPER, accent: INK },
   blackjack: { bg: INK, fg: PAPER, accent: RED },
   poker: { bg: MUSTARD, fg: INK, accent: RED },
   quizpoker: { bg: PAPER, fg: INK, accent: RED },
 };
 
-function Motif({ k, on, c }: { k: Mode['key']; on: boolean; c: { bg: string; fg: string; accent: string } }) {
+export function Motif({ k, on, c }: { k: Mode['key']; on: boolean; c: { bg: string; fg: string; accent: string } }) {
   const ease = 'transform 0.7s cubic-bezier(.2,1.4,.3,1)';
   if (k === 'doppelkopf') {
     const rot = on ? [-48, -24, 0, 24, 48] : [-24, -12, 0, 12, 24];
