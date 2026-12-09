@@ -74,7 +74,6 @@ export function StartPage() {
     };
   }, []);
   const rootRef = useRef<HTMLDivElement>(null);
-  const sceneRef = useRef<HTMLDivElement>(null);
   const shadeRef = useRef<HTMLCanvasElement>(null);
   const lightRef = useRef<HTMLCanvasElement>(null);
   const hoverRef = useRef<number | null>(null);
@@ -340,21 +339,47 @@ export function StartPage() {
     };
   }, []);
 
-  // Mausbewegung höchstens einmal pro Bild verarbeiten (Parallaxe über CSS-Variablen)
-  const moveRaf = useRef(0);
-  const onMove = (e: React.PointerEvent) => {
-    const r = rootRef.current!.getBoundingClientRect();
-    mouseRef.current = { x: e.clientX - r.left, y: e.clientY - r.top };
-    if (moveRaf.current) return;
-    moveRaf.current = requestAnimationFrame(() => {
-      moveRaf.current = 0;
-      const el = sceneRef.current;
+  // Parallaxe: die vier Motive werden direkt verschoben (keine CSS-Variablen, die den ganzen Baum
+  // neu berechnen lassen). Eine kleine Schleife gleitet zum Ziel und hält an, sobald es erreicht ist.
+  const parRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const rectRef = useRef<DOMRect | null>(null);
+  const par = useRef({ x: 0, y: 0, tx: 0, ty: 0, raf: 0 });
+  useEffect(() => {
+    const upd = () => (rectRef.current = rootRef.current?.getBoundingClientRect() ?? null);
+    upd();
+    window.addEventListener('resize', upd);
+    return () => {
+      window.removeEventListener('resize', upd);
+      cancelAnimationFrame(par.current.raf);
+    };
+  }, []);
+  const parStep = () => {
+    const q = par.current;
+    q.x += (q.tx - q.x) * 0.2;
+    q.y += (q.ty - q.y) * 0.2;
+    const done = Math.abs(q.tx - q.x) < 0.002 && Math.abs(q.ty - q.y) < 0.002;
+    if (done) {
+      q.x = q.tx;
+      q.y = q.ty;
+    }
+    parRefs.current.forEach((el, i) => {
       if (!el) return;
-      el.style.setProperty('--px', String((mouseRef.current.x / r.width - 0.5) * 2));
-      el.style.setProperty('--py', String((mouseRef.current.y / r.height - 0.5) * 2));
+      const on = litRef.current === i;
+      el.style.transform = `translate3d(${(q.x * (on ? 18 : 8)).toFixed(2)}px, ${(q.y * (on ? 12 : 5)).toFixed(2)}px, 0)`;
     });
+    q.raf = done ? 0 : requestAnimationFrame(parStep);
   };
-  useEffect(() => () => cancelAnimationFrame(moveRaf.current), []);
+  const onMove = (e: React.PointerEvent) => {
+    const r = rectRef.current ?? rootRef.current!.getBoundingClientRect();
+    mouseRef.current = { x: e.clientX - r.left, y: e.clientY - r.top };
+    par.current.tx = (mouseRef.current.x / r.width - 0.5) * 2;
+    par.current.ty = (mouseRef.current.y / r.height - 0.5) * 2;
+    if (!par.current.raf) par.current.raf = requestAnimationFrame(parStep);
+  };
+  // Hover wechselt die Stärke der Parallaxe: einmal nachführen
+  useEffect(() => {
+    if (!par.current.raf) par.current.raf = requestAnimationFrame(parStep);
+  }, [lit]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pick = (i: number, e: React.MouseEvent) => {
     const r = rootRef.current!.getBoundingClientRect();
@@ -382,7 +407,7 @@ export function StartPage() {
       </svg>
       <div className="absolute inset-0">
         {/* langsame Kamerafahrt nach vorn */}
-        <div ref={sceneRef} className="absolute inset-[-2%] animate-[push_24s_ease-in-out_infinite_alternate]" style={{ willChange: 'transform' }}>
+        <div className="absolute inset-[-2%] animate-[push_24s_ease-in-out_infinite_alternate]" style={{ willChange: 'transform' }}>
           {MODES.map((m, i) => {
             const c = PANEL[m.key];
             const l0 = i === 0 ? -10 : B[i];
@@ -410,34 +435,34 @@ export function StartPage() {
                       ? 'polygon(-10% 0, 110% 0, 110% 100%, -10% 100%)'
                       : `polygon(${l0 + S}% 0, ${r0 + S}% 0, ${r0 - S}% 100%, ${l0 - S}% 100%)`,
                   animation: `cutIn 0.5s steps(4) ${0.5 + i * 0.18}s both`,
-                  filter: dim && !open ? 'saturate(0.7)' : 'none',
                   zIndex: open ? 5 : undefined,
-                  transition: 'filter .8s, clip-path .6s cubic-bezier(.7,0,.2,1)',
+                  transition: 'clip-path .6s cubic-bezier(.7,0,.2,1)',
                 }}
               >
                 <div
                   className={portrait ? 'absolute h-[17%] aspect-[2/3]' : 'absolute top-[12%] h-[56%] aspect-[2/3]'}
                   style={{
                     ...(portrait ? { left: '24%', top: `${mid + 2}%` } : { left: `${mid}%` }),
-                    transform: `translate(calc(-50% + var(--px, 0) * ${on ? 18 : 8}px), calc(${portrait ? '-50%' : '0px'} + var(--py, 0) * ${on ? 12 : 5}px))`,
+                    transform: portrait ? 'translate(-50%, -50%)' : 'translateX(-50%)',
                     opacity: open ? 0 : 1,
                     transition: 'opacity .35s',
-                    willChange: 'transform',
                   }}
                 >
+                  <div ref={(el) => void (parRefs.current[i] = el)} className="h-full w-full" style={{ willChange: 'transform' }}>
                   <svg
                     viewBox="0 0 200 300"
                     className="h-full w-full"
                     style={{
                       overflow: 'visible',
                       animation: `bob ${5 + i * 0.6}s ease-in-out ${-i * 1.3}s infinite`,
+                      // Schatten wechselt ohne Übergang: ein animierter Filter hieße, jedes Bild neu zu malen
                       filter: `drop-shadow(${on ? 6 : 3}px ${on ? 22 : 9}px ${on ? 14 : 5}px rgba(0,0,0,${on ? 0.55 : 0.4}))`,
-                      transition: 'filter .6s',
                       willChange: 'transform',
                     }}
                   >
                     <Motif k={m.key} on={on} c={c} />
                   </svg>
+                  </div>
                 </div>
                 <div
                   className={portrait ? 'absolute text-center' : 'absolute bottom-[9%] text-center'}
@@ -459,12 +484,20 @@ export function StartPage() {
                       textTransform: 'uppercase',
                       transform: on ? 'scale(1.08) rotate(-2deg)' : 'none',
                       filter: `drop-shadow(2px ${on ? 10 : 4}px ${on ? 8 : 3}px rgba(0,0,0,.45))`,
+                      willChange: 'transform',
                     }}
                   >
                     {m.title}
                   </div>
                   <div className="tag mt-2 text-[10px] tracking-[0.3em] opacity-60">{m.players.toUpperCase()}</div>
                 </div>
+                {/* Gedämpft, wenn ein anderes Feld im Licht steht: graue Ebene im Sättigungs-Modus,
+                    nur die Deckkraft wird animiert (statt eines Filters auf dem ganzen Feld) */}
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0"
+                  style={{ background: '#808080', mixBlendMode: 'saturation', opacity: dim && !open ? 0.3 : 0, transition: 'opacity .8s', willChange: 'opacity' }}
+                />
               </button>
             );
           })}
