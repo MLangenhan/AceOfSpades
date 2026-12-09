@@ -12,6 +12,7 @@ const GAMES = {
   doppelkopf: { to: '/doppelkopf', label: 'Doppelkopf' },
   blackjack: { to: '/blackjack', label: 'Blackjack' },
   poker: { to: '/poker', label: 'Poker' },
+  quizpoker: { to: '/quizpoker', label: 'Quiz-Poker' },
 } as const;
 
 export function TopBar({ children, game = 'doppelkopf' }: { children?: ReactNode; game?: keyof typeof GAMES }) {

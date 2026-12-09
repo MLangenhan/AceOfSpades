@@ -15,7 +15,7 @@ export const MODES: Mode[] = [
   { key: 'doppelkopf', title: 'Doppelkopf', tagline: 'Re gegen Kontra. Mit Freunden, Kamera und Bots.', players: '4–5 Spieler', live: true, color: '#d9b45a', glyph: '♣' },
   { key: 'blackjack', title: 'Blackjack', tagline: 'Zieh bis 21 – aber keinen Punkt drüber.', players: '1–6 Spieler', live: true, color: '#e2534a', glyph: '21' },
   { key: 'poker', title: 'Poker', tagline: "Texas Hold'em. Bluff, Nerven, All-in.", players: '2–8 Spieler', live: true, color: '#7dd3fc', glyph: '♠' },
-  { key: 'quizpoker', title: 'Quiz-Poker', tagline: 'Schätzfragen, Hinweise, Einsätze. Wissen ist Blatt.', players: '3–8 Spieler', live: false, color: '#c084fc', glyph: '?' },
+  { key: 'quizpoker', title: 'Quiz-Poker', tagline: 'Schätzfragen, Hinweise, Einsätze. Wissen ist Blatt.', players: '2–8 Spieler', live: true, color: '#c084fc', glyph: '?' },
 ];
 
 export const BRAND = 'Ace of Spades';

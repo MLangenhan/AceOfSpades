@@ -29,7 +29,7 @@ const PAD: [string[], string][] = [
 const FX_GENERAL: FxKey[] = ['scene', 'atmosphere', 'cursor'];
 const FX_DOKO: FxKey[] = ['tilt', 'impact', 'moments', 'reveal', 'confetti', 'cats'];
 
-export type SettingsScope = 'all' | 'doppelkopf' | 'blackjack' | 'poker';
+export type SettingsScope = 'all' | 'doppelkopf' | 'blackjack' | 'poker' | 'quizpoker';
 type TabKey = 'allgemein' | 'spiel' | 'doppelkopf' | 'blackjack' | 'poker' | 'ton' | 'effekte' | 'steuerung';
 
 const TAB_META: Record<TabKey, { label: string; icon: LucideIcon }> = {
@@ -48,9 +48,10 @@ const TABS: Record<SettingsScope, TabKey[]> = {
   doppelkopf: ['spiel', 'ton', 'effekte', 'steuerung'],
   blackjack: ['spiel', 'ton', 'effekte', 'steuerung'],
   poker: ['spiel', 'ton', 'effekte', 'steuerung'],
+  quizpoker: ['ton', 'effekte', 'steuerung'],
 };
 
-const SCOPE_LABEL: Record<SettingsScope, string> = { all: 'Alle Spiele', doppelkopf: 'Doppelkopf', blackjack: 'Blackjack', poker: 'Poker' };
+const SCOPE_LABEL: Record<SettingsScope, string> = { all: 'Alle Spiele', doppelkopf: 'Doppelkopf', blackjack: 'Blackjack', poker: 'Poker', quizpoker: 'Quiz-Poker' };
 
 /**
  * Einstellungen in Tabs. scope 'all' zeigt alles nach Kategorien,
@@ -324,7 +325,7 @@ function PokerTab({ inGame }: { inGame: boolean }) {
   );
 }
 
-function SoundTab({ game }: { game: 'doppelkopf' | 'blackjack' | 'poker' | null }) {
+function SoundTab({ game }: { game: Exclude<SettingsScope, 'all'> | null }) {
   const [prefs, setPref] = usePrefs();
   // Stimmen lädt der Browser erst nach und nach
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => germanVoices());
@@ -476,7 +477,7 @@ function FxGroup({ title, keys, hint }: { title: string; keys: FxKey[]; hint?: s
   );
 }
 
-function FxTab({ game }: { game: 'doppelkopf' | 'blackjack' | 'poker' | null }) {
+function FxTab({ game }: { game: Exclude<SettingsScope, 'all'> | null }) {
   const reduced = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   return (
     <>
@@ -497,7 +498,7 @@ function FxTab({ game }: { game: 'doppelkopf' | 'blackjack' | 'poker' | null }) 
   );
 }
 
-function ControlsTab({ game }: { game: 'doppelkopf' | 'blackjack' | 'poker' | null }) {
+function ControlsTab({ game }: { game: Exclude<SettingsScope, 'all'> | null }) {
   return (
     <>
       <p className="mb-4 px-1 text-xs text-white/50">
@@ -505,7 +506,7 @@ function ControlsTab({ game }: { game: 'doppelkopf' | 'blackjack' | 'poker' | nu
       </p>
       {(!game || game === 'doppelkopf') && <BindGroupBox title={game ? 'Tastatur' : 'Tastatur · Doppelkopf'} group="doppelkopf" />}
       {(!game || game === 'blackjack') && <BindGroupBox title={game ? 'Tastatur' : 'Tastatur · Blackjack'} group="blackjack" />}
-      {(!game || game === 'poker') && <BindGroupBox title={game ? 'Tastatur' : 'Tastatur · Poker'} group="poker" />}
+      {(!game || game === 'poker' || game === 'quizpoker') && <BindGroupBox title={game ? 'Tastatur' : 'Tastatur · Poker und Quiz-Poker'} group="poker" />}
       <BindGroupBox title="Reaktionen" group="beide" hint={game ? undefined : 'In allen Spielen'} />
       <Group title="Feste Tasten">
         <KeyList items={FIXED} />

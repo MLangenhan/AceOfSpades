@@ -13,6 +13,7 @@ export default defineConfig({
       '@engine': fileURLToPath(new URL('./supabase/functions/_shared/engine/index.ts', import.meta.url)),
       '@blackjack': fileURLToPath(new URL('./supabase/functions/_shared/blackjack/index.ts', import.meta.url)),
       '@poker': fileURLToPath(new URL('./supabase/functions/_shared/poker/index.ts', import.meta.url)),
+      '@quizpoker': fileURLToPath(new URL('./supabase/functions/_shared/quizpoker/index.ts', import.meta.url)),
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },

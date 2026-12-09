@@ -35,6 +35,14 @@ export interface GlobalStatsData {
     biggest: { name: string; won: number } | null;
     top: { name: string; wins: number } | null;
   };
+  quizpoker?: {
+    rounds: number;
+    players: number;
+    games: number;
+    exact: number;
+    biggest: { name: string; won: number } | null;
+    top: { name: string; wins: number } | null;
+  };
 }
 
 const de = (n: number) => Number(n).toLocaleString('de-DE');
@@ -63,6 +71,7 @@ export function statsTicker(d: GlobalStatsData): string[] {
     `Blackjack ${de(d.blackjack.rounds)} Runden`,
     `${de(d.blackjack.blackjacks)} Blackjacks`,
     ...(d.poker ? [`Poker ${de(d.poker.hands)} Hände`, `${de(d.poker.tournaments)} Sit & Gos`] : []),
+    ...(d.quizpoker ? [`Quiz-Poker ${de(d.quizpoker.rounds)} Fragen`, `${de(d.quizpoker.exact)} Volltreffer`] : []),
   ];
   if (d.poker?.top) out.push(`Meiste Poker-Siege: ${d.poker.top.name} (${de(d.poker.top.wins)})`);
   if (d.blackjack.top && d.blackjack.top.net > 0) out.push(`Meiste Chips: ${d.blackjack.top.name} ${signed(d.blackjack.top.net)}`);
@@ -124,7 +133,7 @@ export function GlobalStatsOverlay({ open, onClose, data }: { open: boolean; onC
                   <Big label="Erfolge verdient" value={de(data.achievements)} />
                 </div>
 
-                <div className="mt-10 grid gap-10 md:grid-cols-2 xl:grid-cols-3">
+                <div className="mt-10 grid gap-10 md:grid-cols-2">
                   <Game
                     title="Doppelkopf"
                     to="/doppelkopf"
@@ -169,6 +178,23 @@ export function GlobalStatsOverlay({ open, onClose, data }: { open: boolean; onC
                       leaders={[
                         data.poker.top && ['Meiste Turniersiege', data.poker.top.name, de(data.poker.top.wins)],
                         data.poker.biggest && ['Größter Pot', data.poker.biggest.name, de(data.poker.biggest.won)],
+                      ]}
+                    />
+                  )}
+                  {data.quizpoker && (
+                    <Game
+                      title="Quiz-Poker"
+                      to="/quizpoker"
+                      accent="text-[#c084fc]"
+                      rows={[
+                        ['Fragen', de(data.quizpoker.rounds)],
+                        ['Spiele', de(data.quizpoker.games)],
+                        ['Volltreffer', de(data.quizpoker.exact)],
+                        ['Aktive Spieler', de(data.quizpoker.players)],
+                      ]}
+                      leaders={[
+                        data.quizpoker.top && ['Meiste Siege', data.quizpoker.top.name, de(data.quizpoker.top.wins)],
+                        data.quizpoker.biggest && ['Größter Pot', data.quizpoker.biggest.name, de(data.quizpoker.biggest.won)],
                       ]}
                     />
                   )}

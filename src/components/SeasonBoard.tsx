@@ -120,6 +120,7 @@ export function SeasonBoard({ game, me, limit = 10 }: { game: SeasonGame; me: st
       )}
 
       {game === 'poker' && <p className="mt-2 text-xs text-white/40">Gewertet werden Sit &amp; Gos ohne Bots: 10 Punkte je geschlagenem Gegner, 10 extra für den Sieg.</p>}
+      {game === 'quizpoker' && <p className="mt-2 text-xs text-white/40">Gewertet werden Spiele mit mindestens zwei Spielern: 10 Punkte je geschlagenem Gegner, 10 extra für den Sieg.</p>}
       {game === 'doppelkopf' && <p className="mt-2 text-xs text-white/40">Spiele mit Bots zählen nicht für die Season.</p>}
       <ul className="mt-5 grid gap-2 sm:grid-cols-2">
         {REWARDS.map(([tier, text]) => (
