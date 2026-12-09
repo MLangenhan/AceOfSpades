@@ -45,6 +45,16 @@ function glowSprite(rgb: string) {
   return c;
 }
 
+/**
+ * Safari setzt Überblendmodi (multiply/screen über bewegten Ebenen) und ständig skalierte Ebenen
+ * sehr teuer zusammen. Dort läuft deshalb ein leichterer Weg mit gleichem Aufbau: Schatten als
+ * halbtransparente dunkle Ebene, Licht normal darüber, keine Kamerafahrt, kein Filmkorn.
+ * Mit „?lite“ in der Adresse lässt er sich überall erzwingen (zum Vergleichen).
+ */
+const LITE =
+  typeof navigator !== 'undefined' &&
+  (/^((?!chrome|chromium|crios|fxios|android|edg).)*safari/i.test(navigator.userAgent) || new URLSearchParams(window.location.search).has('lite'));
+
 interface Dust { x: number; y: number; z: number; vx: number; vy: number; ph: number }
 interface Spark { x: number; y: number; vx: number; vy: number; life: number; max: number; s: number; warm: boolean }
 
@@ -223,10 +233,18 @@ export function StartPage() {
           const L = L0 + (1 - L0) * op;
           const warm = Math.min(1, c * 1.2);
           const o = (gy * GW + gx) * 4;
-          sd[o] = 255 * Math.min(1, L * (0.8 + 0.2 * warm));
-          sd[o + 1] = 255 * Math.min(1, L * (0.9 + 0.08 * warm));
-          sd[o + 2] = 255 * Math.min(1, L * (1 - 0.12 * warm));
-          sd[o + 3] = 255;
+          if (LITE) {
+            // Statt Multiplizieren: dunkle, leicht petrolfarbene Ebene mit Deckkraft 1 − Licht
+            sd[o] = 4;
+            sd[o + 1] = 14;
+            sd[o + 2] = 18;
+            sd[o + 3] = 255 * Math.max(0, 1 - Math.min(1, L));
+          } else {
+            sd[o] = 255 * Math.min(1, L * (0.8 + 0.2 * warm));
+            sd[o + 1] = 255 * Math.min(1, L * (0.9 + 0.08 * warm));
+            sd[o + 2] = 255 * Math.min(1, L * (1 - 0.12 * warm));
+            sd[o + 3] = 255;
+          }
           // Dunst im Kegel, oben dichter (Projektor-Strahl)
           const haze = c * (0.32 - 0.16 * v) * intro;
           hd[o] = 255; hd[o + 1] = 205; hd[o + 2] = 150;
@@ -407,7 +425,7 @@ export function StartPage() {
       </svg>
       <div className="absolute inset-0">
         {/* langsame Kamerafahrt nach vorn */}
-        <div className="absolute inset-[-2%] animate-[push_24s_ease-in-out_infinite_alternate]" style={{ willChange: 'transform' }}>
+        <div className={`absolute inset-[-2%] ${LITE ? '' : 'animate-[push_24s_ease-in-out_infinite_alternate]'}`} style={LITE ? undefined : { willChange: 'transform' }}>
           {MODES.map((m, i) => {
             const c = PANEL[m.key];
             const l0 = i === 0 ? -10 : B[i];
@@ -496,14 +514,20 @@ export function StartPage() {
                 <div
                   aria-hidden
                   className="pointer-events-none absolute inset-0"
-                  style={{ background: '#808080', mixBlendMode: 'saturation', opacity: dim && !open ? 0.3 : 0, transition: 'opacity .8s', willChange: 'opacity' }}
+                  style={{
+                    background: LITE ? '#000' : '#808080',
+                    mixBlendMode: LITE ? undefined : 'saturation',
+                    opacity: dim && !open ? (LITE ? 0.14 : 0.3) : 0,
+                    transition: 'opacity .8s',
+                    willChange: 'opacity',
+                  }}
                 />
               </button>
             );
           })}
           {/* Papierstruktur */}
           <div
-            className="pointer-events-none absolute inset-0 opacity-25 mix-blend-multiply"
+            className={`pointer-events-none absolute inset-0 ${LITE ? 'opacity-[0.07]' : 'opacity-25 mix-blend-multiply'}`}
             style={{
               backgroundImage:
                 "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='p'><feTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3'/><feColorMatrix values='0 0 0 0 0.5  0 0 0 0 0.45  0 0 0 0 0.4  0 0 0 0.9 0'/></filter><rect width='100%' height='100%' filter='url(%23p)'/></svg>\")",
@@ -513,9 +537,9 @@ export function StartPage() {
       </div>
 
       {/* Belichtung: Schatten multipliziert, Licht addiert */}
-      <canvas ref={shadeRef} className="pointer-events-none absolute inset-0 h-full w-full mix-blend-multiply" style={{ willChange: 'transform' }} />
-      <canvas ref={lightRef} className="pointer-events-none absolute inset-0 h-full w-full mix-blend-screen" style={{ willChange: 'transform' }} />
-      <FilmGrain opacity={0.16} />
+      <canvas ref={shadeRef} className={`pointer-events-none absolute inset-0 h-full w-full ${LITE ? '' : 'mix-blend-multiply'}`} style={{ willChange: 'transform' }} />
+      <canvas ref={lightRef} className={`pointer-events-none absolute inset-0 h-full w-full ${LITE ? '' : 'mix-blend-screen'}`} style={{ willChange: 'transform' }} />
+      {LITE ? <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(0,0,0,0.8)_100%)]" /> : <FilmGrain opacity={0.16} />}
 
       {/* Kinobalken */}
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[5.5vh] bg-black animate-[barTop_1.6s_cubic-bezier(.7,0,.2,1)_both] transition-[height] duration-500" style={opening !== null ? { animation: 'none', height: 0 } : portrait ? { animation: 'barOpen 1.6s cubic-bezier(.7,0,.2,1) both' } : undefined} />
