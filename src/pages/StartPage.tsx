@@ -55,6 +55,9 @@ const LITE =
   typeof navigator !== 'undefined' &&
   (/^((?!chrome|chromium|crios|fxios|android|edg).)*safari/i.test(navigator.userAgent) || new URLSearchParams(window.location.search).has('lite'));
 
+/** Schwarze Fassung eines Motivs: Schatten ohne Filter */
+const SILHOUETTE = { bg: '#000', fg: '#000', accent: '#000' };
+
 interface Dust { x: number; y: number; z: number; vx: number; vy: number; ph: number }
 interface Spark { x: number; y: number; vx: number; vy: number; life: number; max: number; s: number; warm: boolean }
 
@@ -425,7 +428,7 @@ export function StartPage() {
       </svg>
       <div className="absolute inset-0">
         {/* langsame Kamerafahrt nach vorn */}
-        <div className={`absolute inset-[-2%] ${LITE ? '' : 'animate-[push_24s_ease-in-out_infinite_alternate]'}`} style={LITE ? undefined : { willChange: 'transform' }}>
+        <div className={`absolute inset-[-2%] ${LITE ? 'start-lite' : 'animate-[push_24s_ease-in-out_infinite_alternate]'}`} style={{ willChange: 'transform' }}>
           {MODES.map((m, i) => {
             const c = PANEL[m.key];
             const l0 = i === 0 ? -10 : B[i];
@@ -473,11 +476,17 @@ export function StartPage() {
                     style={{
                       overflow: 'visible',
                       animation: `bob ${5 + i * 0.6}s ease-in-out ${-i * 1.3}s infinite`,
-                      // Schatten wechselt ohne Übergang: ein animierter Filter hieße, jedes Bild neu zu malen
-                      filter: `drop-shadow(${on ? 6 : 3}px ${on ? 22 : 9}px ${on ? 14 : 5}px rgba(0,0,0,${on ? 0.55 : 0.4}))`,
+                      // Schatten wechselt ohne Übergang: ein animierter Filter hieße, jedes Bild neu zu malen.
+                      // Safari: gar kein Filter, der Schatten ist eine versetzte Silhouette (siehe unten).
+                      filter: LITE ? undefined : `drop-shadow(${on ? 6 : 3}px ${on ? 22 : 9}px ${on ? 14 : 5}px rgba(0,0,0,${on ? 0.55 : 0.4}))`,
                       willChange: 'transform',
                     }}
                   >
+                    {LITE && (
+                      <g transform={on ? 'translate(5 14)' : 'translate(3 7)'} opacity={on ? 0.32 : 0.24}>
+                        <Motif k={m.key} on={on} c={SILHOUETTE} />
+                      </g>
+                    )}
                     <Motif k={m.key} on={on} c={c} />
                   </svg>
                   </div>
@@ -501,7 +510,9 @@ export function StartPage() {
                       fontSize: portrait ? 'clamp(1.9rem,10vw,3.4rem)' : 'clamp(2rem,3.7vw,4.4rem)',
                       textTransform: 'uppercase',
                       transform: on ? 'scale(1.08) rotate(-2deg)' : 'none',
-                      filter: `drop-shadow(2px ${on ? 10 : 4}px ${on ? 8 : 3}px rgba(0,0,0,.45))`,
+                      ...(LITE
+                        ? { textShadow: `2px ${on ? 6 : 3}px 0 rgba(0,0,0,.3)` }
+                        : { filter: `drop-shadow(2px ${on ? 10 : 4}px ${on ? 8 : 3}px rgba(0,0,0,.45))` }),
                       willChange: 'transform',
                     }}
                   >
@@ -629,6 +640,7 @@ export function StartPage() {
         @keyframes barBot { from { height: 50vh } to { height: 5.5vh } }
         @keyframes barOpen { from { height: 50vh } to { height: 0 } }
         @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+        .start-lite g[filter] { filter: none }
         @keyframes bob { 0%, 100% { transform: translateY(0) rotate(0deg) } 50% { transform: translateY(-2.3%) rotate(-1.2deg) } }
       `}</style>
     </div>
