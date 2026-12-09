@@ -74,6 +74,7 @@ export function StartPage() {
     };
   }, []);
   const rootRef = useRef<HTMLDivElement>(null);
+  const sceneRef = useRef<HTMLDivElement>(null);
   const shadeRef = useRef<HTMLCanvasElement>(null);
   const lightRef = useRef<HTMLCanvasElement>(null);
   const hoverRef = useRef<number | null>(null);
@@ -137,10 +138,12 @@ export function StartPage() {
     const warmSprite = glowSprite('255,170,90');
     const paleSprite = glowSprite('255,245,225');
 
+    // Gemalt wird in halber Auflösung (der Inhalt ist ohnehin weich), per CSS hochskaliert
+    const RES = 0.5;
     let W = 0, H = 0;
     const resize = () => {
-      W = root.clientWidth;
-      H = root.clientHeight;
+      W = Math.round(root.clientWidth * RES);
+      H = Math.round(root.clientHeight * RES);
       for (const c of [shade, light]) {
         c.width = W;
         c.height = H;
@@ -173,7 +176,11 @@ export function StartPage() {
     };
     const coneAt = (x: number, y: number) => (H > W ? coneCore(y, x) : coneCore(x, y));
 
+    // Höchstens 30 Bilder pro Sekunde: spart auf 120-Hz-Displays drei Viertel der Arbeit
+    const FRAME = 1000 / 30;
     const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      if (now - last < FRAME - 2) return;
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const t = (now - t0) / 1000;
@@ -245,10 +252,10 @@ export function StartPage() {
         if (b.x > 1.2) b.x = -0.2;
         const c = coneAt(b.x, b.y);
         lg.globalAlpha = (0.025 + c * 0.07 * cone.str) * intro;
-        lg.drawImage(paleSprite, b.x * W - b.r, b.y * H - b.r, b.r * 2, b.r * 2);
+        lg.drawImage(paleSprite, b.x * W - b.r * RES, b.y * H - b.r * RES, b.r * 2 * RES, b.r * 2 * RES);
       }
 
-      const mx = mouseRef.current.x / W, my = mouseRef.current.y / H;
+      const mx = (mouseRef.current.x * RES) / W, my = (mouseRef.current.y * RES) / H;
       for (const p of dust) {
         p.ph += dt * (0.4 + p.z);
         p.vx += (Math.random() - 0.5) * 0.000004 + Math.sin(p.ph) * 0.0000015;
@@ -271,7 +278,7 @@ export function StartPage() {
         const a = (0.04 + c * 0.95) * (0.6 + 0.4 * Math.sin(p.ph * 3)) * intro * (1 - op * 0.7);
         if (a < 0.02) continue;
         const near = p.z > 0.93; // nah vor der Linse: groß und unscharf
-        const s = near ? 14 + p.z * 18 : 1.2 + p.z * 4.5;
+        const s = (near ? 14 + p.z * 18 : 1.2 + p.z * 4.5) * RES;
         lg.globalAlpha = near ? a * 0.18 : a;
         lg.drawImage(dustSprite, p.x * W - s, p.y * H - s, s * 2, s * 2);
       }
@@ -282,13 +289,13 @@ export function StartPage() {
         const P = H > W;
         const v = P ? 0.12 + Math.random() * 0.25 : 0.3 + Math.random() * 0.25;
         const u = ax.top + (ax.bot - ax.top) * v + (Math.random() - 0.5) * 0.09;
-        sparks.push({ x: (P ? v : u) * W, y: (P ? u : v) * H, vx: (Math.random() - 0.5) * 20, vy: -20 - Math.random() * 45, life: 0, max: 1.6 + Math.random() * 2.2, s: 2 + Math.random() * 4, warm: Math.random() < 0.8 });
+        sparks.push({ x: (P ? v : u) * W, y: (P ? u : v) * H, vx: (Math.random() - 0.5) * 20 * RES, vy: (-20 - Math.random() * 45) * RES, life: 0, max: 1.6 + Math.random() * 2.2, s: (2 + Math.random() * 4) * RES, warm: Math.random() < 0.8 });
       }
       const bu = burstRef.current;
       if (bu) {
         for (let i = 0; i < 120; i++) {
-          const a = Math.random() * 6.28, sp = 80 + Math.random() * 520;
-          sparks.push({ x: bu.x, y: bu.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, life: 0, max: 0.6 + Math.random() * 1.2, s: 2 + Math.random() * 5, warm: Math.random() < 0.7 });
+          const a = Math.random() * 6.28, sp = (80 + Math.random() * 520) * RES;
+          sparks.push({ x: bu.x * RES, y: bu.y * RES, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120 * RES, life: 0, max: 0.6 + Math.random() * 1.2, s: (2 + Math.random() * 5) * RES, warm: Math.random() < 0.7 });
         }
         burstRef.current = null;
       }
@@ -299,9 +306,9 @@ export function StartPage() {
           sparks.splice(i, 1);
           continue;
         }
-        p.vx += Math.sin(p.life * 5 + i) * 30 * dt;
+        p.vx += Math.sin(p.life * 5 + i) * 30 * RES * dt;
         p.vx *= 1 - dt * 1.5;
-        p.vy = p.vy * (1 - dt * 1.5) - 12 * dt;
+        p.vy = p.vy * (1 - dt * 1.5) - 12 * RES * dt;
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         const f = 1 - p.life / p.max;
@@ -311,7 +318,7 @@ export function StartPage() {
       }
 
       // Anamorpher Streifen dort, wo der Strahl ins Bild tritt
-      const fy = H * 0.1, fx = cone.top * W;
+      const fy = H * 0.1, fx = cone.top * W, fr = 90 * RES;
       const fa = H > W ? 0 : 0.32 * cone.str * flick * intro;
       lg.globalAlpha = fa;
       const fl = lg.createLinearGradient(0, 0, W, 0);
@@ -320,13 +327,11 @@ export function StartPage() {
       fl.addColorStop(ft, 'rgba(170,210,255,0.9)');
       fl.addColorStop(ft + 0.25, 'rgba(90,150,255,0)');
       lg.fillStyle = fl;
-      lg.fillRect(0, fy - 1.2, W, 2.4);
+      lg.fillRect(0, fy - 1.2 * RES, W, 2.4 * RES);
       lg.globalAlpha = fa * 0.9;
-      lg.drawImage(paleSprite, fx - 90, fy - 90, 180, 180);
+      lg.drawImage(paleSprite, fx - fr, fy - fr, fr * 2, fr * 2);
       lg.globalAlpha = 1;
       lg.globalCompositeOperation = 'source-over';
-
-      raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     return () => {
@@ -335,12 +340,21 @@ export function StartPage() {
     };
   }, []);
 
+  // Mausbewegung höchstens einmal pro Bild verarbeiten (Parallaxe über CSS-Variablen)
+  const moveRaf = useRef(0);
   const onMove = (e: React.PointerEvent) => {
     const r = rootRef.current!.getBoundingClientRect();
     mouseRef.current = { x: e.clientX - r.left, y: e.clientY - r.top };
-    rootRef.current!.style.setProperty('--px', String(((e.clientX - r.left) / r.width - 0.5) * 2));
-    rootRef.current!.style.setProperty('--py', String(((e.clientY - r.top) / r.height - 0.5) * 2));
+    if (moveRaf.current) return;
+    moveRaf.current = requestAnimationFrame(() => {
+      moveRaf.current = 0;
+      const el = sceneRef.current;
+      if (!el) return;
+      el.style.setProperty('--px', String((mouseRef.current.x / r.width - 0.5) * 2));
+      el.style.setProperty('--py', String((mouseRef.current.y / r.height - 0.5) * 2));
+    });
   };
+  useEffect(() => () => cancelAnimationFrame(moveRaf.current), []);
 
   const pick = (i: number, e: React.MouseEvent) => {
     const r = rootRef.current!.getBoundingClientRect();
@@ -368,7 +382,7 @@ export function StartPage() {
       </svg>
       <div className="absolute inset-0">
         {/* langsame Kamerafahrt nach vorn */}
-        <div className="absolute inset-[-2%] animate-[push_24s_ease-in-out_infinite_alternate]">
+        <div ref={sceneRef} className="absolute inset-[-2%] animate-[push_24s_ease-in-out_infinite_alternate]" style={{ willChange: 'transform' }}>
           {MODES.map((m, i) => {
             const c = PANEL[m.key];
             const l0 = i === 0 ? -10 : B[i];
@@ -401,22 +415,30 @@ export function StartPage() {
                   transition: 'filter .8s, clip-path .6s cubic-bezier(.7,0,.2,1)',
                 }}
               >
-                <svg
-                  viewBox="0 0 200 300"
-                  className={portrait ? 'absolute h-[17%]' : 'absolute top-[12%] h-[56%]'}
+                <div
+                  className={portrait ? 'absolute h-[17%] aspect-[2/3]' : 'absolute top-[12%] h-[56%] aspect-[2/3]'}
                   style={{
                     ...(portrait ? { left: '24%', top: `${mid + 2}%` } : { left: `${mid}%` }),
-                    overflow: 'visible',
                     transform: `translate(calc(-50% + var(--px, 0) * ${on ? 18 : 8}px), calc(${portrait ? '-50%' : '0px'} + var(--py, 0) * ${on ? 12 : 5}px))`,
-                    filter: `drop-shadow(${on ? 6 : 3}px ${on ? 22 : 9}px ${on ? 14 : 5}px rgba(0,0,0,${on ? 0.55 : 0.4}))`,
                     opacity: open ? 0 : 1,
-                    transition: 'filter .6s, opacity .35s',
+                    transition: 'opacity .35s',
+                    willChange: 'transform',
                   }}
                 >
-                  <g style={{ animation: `bob ${5 + i * 0.6}s ease-in-out ${-i * 1.3}s infinite`, transformBox: 'fill-box', transformOrigin: 'center' }}>
+                  <svg
+                    viewBox="0 0 200 300"
+                    className="h-full w-full"
+                    style={{
+                      overflow: 'visible',
+                      animation: `bob ${5 + i * 0.6}s ease-in-out ${-i * 1.3}s infinite`,
+                      filter: `drop-shadow(${on ? 6 : 3}px ${on ? 22 : 9}px ${on ? 14 : 5}px rgba(0,0,0,${on ? 0.55 : 0.4}))`,
+                      transition: 'filter .6s',
+                      willChange: 'transform',
+                    }}
+                  >
                     <Motif k={m.key} on={on} c={c} />
-                  </g>
-                </svg>
+                  </svg>
+                </div>
                 <div
                   className={portrait ? 'absolute text-center' : 'absolute bottom-[9%] text-center'}
                   style={{
@@ -458,8 +480,8 @@ export function StartPage() {
       </div>
 
       {/* Belichtung: Schatten multipliziert, Licht addiert */}
-      <canvas ref={shadeRef} className="pointer-events-none absolute inset-0 h-full w-full mix-blend-multiply" />
-      <canvas ref={lightRef} className="pointer-events-none absolute inset-0 h-full w-full mix-blend-screen" />
+      <canvas ref={shadeRef} className="pointer-events-none absolute inset-0 h-full w-full mix-blend-multiply" style={{ willChange: 'transform' }} />
+      <canvas ref={lightRef} className="pointer-events-none absolute inset-0 h-full w-full mix-blend-screen" style={{ willChange: 'transform' }} />
       <FilmGrain opacity={0.16} />
 
       {/* Kinobalken */}
@@ -550,7 +572,7 @@ export function StartPage() {
         @keyframes barBot { from { height: 50vh } to { height: 5.5vh } }
         @keyframes barOpen { from { height: 50vh } to { height: 0 } }
         @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
-        @keyframes bob { 0%, 100% { transform: translateY(0) rotate(0deg) } 50% { transform: translateY(-7px) rotate(-1.2deg) } }
+        @keyframes bob { 0%, 100% { transform: translateY(0) rotate(0deg) } 50% { transform: translateY(-2.3%) rotate(-1.2deg) } }
       `}</style>
     </div>
   );
