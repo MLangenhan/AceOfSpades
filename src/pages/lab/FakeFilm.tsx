@@ -135,12 +135,13 @@ export function FilmGrain({ opacity = 0.18 }: { opacity?: number }) {
   return (
     <>
       <div
-        className="pointer-events-none absolute inset-[-50%] animate-[grain_0.6s_steps(3)_infinite]"
+        className="pointer-events-none absolute inset-[-6%] animate-[grain_0.6s_steps(3)_infinite]"
         style={{
           opacity,
           backgroundImage:
             "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>\")",
           mixBlendMode: 'overlay',
+          willChange: 'transform',
         }}
       />
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(0,0,0,0.8)_100%)]" />
