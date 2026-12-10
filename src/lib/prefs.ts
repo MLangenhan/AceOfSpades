@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
+import { sfxAll, type SfxKey } from './sfx';
 
 // Persönliche Anzeige-Einstellungen. Liegen nur im Browser (localStorage), nicht am Tisch.
 
@@ -56,8 +57,8 @@ export interface Prefs {
   sound: boolean;
   /** Lautstärke 0–1 */
   volume: number;
-  /** Klick- und Hover-Töne für Knöpfe, Schalter und Dialoge */
-  uiSounds: boolean;
+  /** Einzelne Soundeffekte */
+  sfx: Record<SfxKey, boolean>;
   /** Hintergrundmusik im Hauptmenü */
   music: boolean;
   /** Lautstärke der Musik 0–1 */
@@ -97,7 +98,7 @@ const DEFAULTS: Prefs = {
   handSort: 'trumpFirst',
   sound: true,
   volume: 0.6,
-  uiSounds: true,
+  sfx: sfxAll(true),
   music: true,
   musicVolume: 0.35,
   keys: {},
@@ -117,10 +118,14 @@ function read(): Prefs {
   if (cache) return cache;
   try {
     const raw = localStorage.getItem(KEY);
-    const stored = (raw ? JSON.parse(raw) : {}) as Partial<Prefs> & { effects?: boolean };
+    const stored = (raw ? JSON.parse(raw) : {}) as Partial<Prefs> & { effects?: boolean; uiSounds?: boolean };
     // Früher gab es nur einen Schalter für alle Effekte
     const fx = { ...fxAll(stored.effects !== false), ...stored.fx };
-    cache = { ...DEFAULTS, ...stored, fx };
+    // Früher gab es nur einen Schalter für Klick-, Hover- und Schaltertöne
+    const ui = stored.uiSounds !== false;
+    const sfx = { ...sfxAll(true), click: ui, hover: ui, toggle: ui, ...stored.sfx };
+    delete stored.uiSounds;
+    cache = { ...DEFAULTS, ...stored, fx, sfx };
   } catch {
     cache = { ...DEFAULTS };
   }

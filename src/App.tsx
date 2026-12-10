@@ -69,8 +69,8 @@ function SoundSync() {
     document.documentElement.dataset.felt = prefs.felt;
   }, [prefs.felt]);
   useEffect(
-    () => configureSound(prefs.sound, prefs.volume, prefs.voice, prefs.voiceName, prefs.uiSounds),
-    [prefs.sound, prefs.volume, prefs.voice, prefs.voiceName, prefs.uiSounds],
+    () => configureSound(prefs.sound, prefs.volume, prefs.voice, prefs.voiceName, prefs.sfx),
+    [prefs.sound, prefs.volume, prefs.voice, prefs.voiceName, prefs.sfx],
   );
   return null;
 }

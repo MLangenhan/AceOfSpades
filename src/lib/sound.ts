@@ -1,6 +1,8 @@
 // Soundeffekte über Web Audio: kurze Aufnahmen (public/sounds/sfx, CC0) plus synthetisch erzeugte Töne.
 // Solange eine Aufnahme noch lädt, springt der synthetische Ton ein.
 
+import type { SfxKey } from './sfx';
+
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let noise: AudioBuffer | null = null;
@@ -8,7 +10,7 @@ let enabled = true;
 let volume = 0.6;
 let voice = true;
 let voiceName = '';
-let ui = true;
+const off = new Set<string>();
 
 /** Aufnahmen in public/sounds/sfx (Herkunft und Lizenz: LIZENZ.txt dort) */
 const SAMPLE_NAMES = ['card', 'chips', 'click', 'hover', 'switch', 'turn', 'confirm', 'nope', 'win', 'jackpot'] as const;
@@ -44,8 +46,9 @@ function sample(c: AudioContext, name: SampleName, opts: { at?: number; gain?: n
   return true;
 }
 
-function audio(): AudioContext | null {
-  if (!enabled || typeof window === 'undefined' || !('AudioContext' in window)) return null;
+/** Audio-Kontext für einen Effekt; null, wenn Ton aus oder dieser Effekt abgewählt ist */
+function audio(key?: SfxKey): AudioContext | null {
+  if ((key && off.has(key)) || !enabled || typeof window === 'undefined' || !('AudioContext' in window)) return null;
   if (!ctx) {
     ctx = new AudioContext();
     master = ctx.createGain();
@@ -72,9 +75,10 @@ if (typeof window !== 'undefined') {
   window.addEventListener('keydown', unlock);
 }
 
-export function configureSound(on: boolean, vol: number, speak = true, speakWith = '', uiSounds = true) {
+export function configureSound(on: boolean, vol: number, speak = true, speakWith = '', effects: Partial<Record<SfxKey, boolean>> = {}) {
   enabled = on;
-  ui = uiSounds;
+  off.clear();
+  for (const [k, v] of Object.entries(effects)) if (v === false) off.add(k);
   volume = vol;
   voice = speak;
   voiceName = speakWith;
@@ -149,7 +153,7 @@ export function germanVoices(): SpeechSynthesisVoice[] {
 export const sound = {
   /** Karte wird auf den Tisch gelegt */
   card(delay = 0) {
-    const c = audio();
+    const c = audio('card');
     if (!c) return;
     const at = c.currentTime + delay;
     noiseBurst(c, at, { filter: 'bandpass', freq: rand(2200, 3200), q: 0.8, gain: 0.9, attack: 0.002, decay: 0.08 });
@@ -159,7 +163,7 @@ export const sound = {
 
   /** Maus über einer Karte der Hand: ganz leises Streifen */
   cardHover() {
-    const c = audio();
+    const c = audio('cardHover');
     if (!c) return;
     const at = c.currentTime;
     noiseBurst(c, at, { filter: 'bandpass', freq: rand(4200, 5200), q: 1.2, gain: 0.12, attack: 0.003, decay: 0.03 });
@@ -167,7 +171,7 @@ export const sound = {
 
   /** Karte in der Hand angehoben (ausgewählt) */
   cardSelect() {
-    const c = audio();
+    const c = audio('cardSelect');
     if (!c) return;
     const at = c.currentTime;
     noiseBurst(c, at, { filter: 'bandpass', freq: rand(2600, 3200), sweepTo: 4200, q: 0.9, gain: 0.32, attack: 0.004, decay: 0.06 });
@@ -176,7 +180,7 @@ export const sound = {
 
   /** Großer Trumpf knallt auf den Tisch */
   slam() {
-    const c = audio();
+    const c = audio('slam');
     if (!c) return;
     const at = c.currentTime;
     noiseBurst(c, at, { filter: 'lowpass', freq: 2400, q: 0.6, gain: 1.2, attack: 0.002, decay: 0.16 });
@@ -187,7 +191,7 @@ export const sound = {
 
   /** Austeilen: schnelle Folge leiser Karten */
   deal(count: number) {
-    const c = audio();
+    const c = audio('deal');
     if (!c) return;
     for (let i = 0; i < count; i++) {
       const at = c.currentTime + 0.1 + i * 0.06;
@@ -199,7 +203,7 @@ export const sound = {
 
   /** Stich wird eingesammelt */
   collect() {
-    const c = audio();
+    const c = audio('collect');
     if (!c) return;
     const at = c.currentTime;
     noiseBurst(c, at, { filter: 'bandpass', freq: 900, sweepTo: 3200, q: 0.7, gain: 0.3, attack: 0.09, decay: 0.22 });
@@ -208,7 +212,7 @@ export const sound = {
 
   /** Du bist dran */
   turn() {
-    const c = audio();
+    const c = audio('turn');
     if (!c) return;
     const at = c.currentTime;
     if (sample(c, 'turn', { gain: 0.9 })) return;
@@ -218,7 +222,7 @@ export const sound = {
 
   /** Ansage (Re, Kontra, keine 90 …): kräftiger Fanfarenstoß, Re hell, Kontra tiefer */
   announce(party: 're' | 'kontra' | null = null) {
-    const c = audio();
+    const c = audio('announce');
     if (!c) return;
     const at = c.currentTime;
     const base = party === 'kontra' ? 392 : 523.25;
@@ -247,7 +251,7 @@ export const sound = {
 
   /** Erfolg freigeschaltet: Glockenspiel statt Fanfare, je seltener desto voller */
   achievement(rarity: 'common' | 'rare' | 'epic' | 'legendary' | 'mythic') {
-    const c = audio();
+    const c = audio('achievement');
     if (!c) return;
     const at = c.currentTime;
     // Steel-Drum-Jingle; bis er geladen ist, ein Glockenspiel
@@ -272,7 +276,7 @@ export const sound = {
 
   /** Kauf im Titel-Shop: Münzen klimpern, dann ein heller „Kling“-Akkord */
   purchase(rare = false) {
-    const c = audio();
+    const c = audio('purchase');
     if (!c) return;
     const at = c.currentTime;
     if (!sample(c, 'chips', { gain: 0.9 })) for (let i = 0; i < 5; i++) tone(c, at + i * 0.055, rand(2600, 3400), 0.05, 0.12, 'triangle');
@@ -282,7 +286,7 @@ export const sound = {
 
   /** Reaktionen am Tisch */
   reaction(kind: string) {
-    const c = audio();
+    const c = audio('reaction');
     if (!c) return;
     const at = c.currentTime;
     if (kind === 'applaus') {
@@ -316,7 +320,7 @@ export const sound = {
 
   /** Gewonnen: Saxofon-Jingle */
   win() {
-    const c = audio();
+    const c = audio('win');
     if (!c) return;
     if (sample(c, 'win', { gain: 0.8 })) return;
     const at = c.currentTime;
@@ -324,7 +328,7 @@ export const sound = {
   },
 
   lose() {
-    const c = audio();
+    const c = audio('lose');
     if (!c) return;
     const at = c.currentTime;
     tone(c, at, 392, 0.1, 0.35);
@@ -333,14 +337,16 @@ export const sound = {
 
   /** Großer Moment (Blackjack, Erfolg): Steel-Drum-Jingle */
   jackpot() {
-    const c = audio();
+    const c = audio('jackpot');
     if (!c) return;
-    if (!sample(c, 'jackpot', { gain: 0.8 })) sound.win();
+    if (sample(c, 'jackpot', { gain: 0.8 })) return;
+    const at = c.currentTime;
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(c, at + i * 0.09, f, 0.11, 0.4));
   },
 
   /** Chips setzen oder ausgezahlt bekommen */
   chips(delay = 0) {
-    const c = audio();
+    const c = audio('chips');
     if (!c) return;
     const at = c.currentTime + delay;
     if (sample(c, 'chips', { at, gain: 0.9, rate: rand(0.95, 1.06) })) return;
@@ -349,7 +355,7 @@ export const sound = {
 
   /** Bestätigung (z. B. gespeichert, ausgerüstet) */
   confirm() {
-    const c = audio();
+    const c = audio('confirm');
     if (!c) return;
     if (sample(c, 'confirm', { gain: 0.8 })) return;
     tone(c, c.currentTime, 880, 0.07, 0.3, 'sine');
@@ -357,28 +363,25 @@ export const sound = {
 
   /** Knopf gedrückt (Bedienoberfläche) */
   click() {
-    if (!ui) return;
-    const c = audio();
+    const c = audio('click');
     if (c) sample(c, 'click', { gain: 0.6, rate: rand(0.97, 1.03) });
   },
 
   /** Maus über einem Knopf */
   hover() {
-    if (!ui) return;
-    const c = audio();
+    const c = audio('hover');
     if (c) sample(c, 'hover', { gain: 0.35 });
   },
 
   /** Schalter umgelegt, Dialog geöffnet */
   toggle() {
-    if (!ui) return;
-    const c = audio();
+    const c = audio('toggle');
     if (c) sample(c, 'switch', { gain: 0.6 });
   },
 
   /** Nicht erlaubt (z. B. nicht bedient) */
   nope() {
-    const c = audio();
+    const c = audio('nope');
     if (!c) return;
     if (sample(c, 'nope', { gain: 0.8 })) return;
     const at = c.currentTime;

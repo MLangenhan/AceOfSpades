@@ -6,6 +6,16 @@ import { FX_LABELS, type FxKey, HAND_SORT_LABELS, type HandSort, setAllFx, setFx
 import { useAllCardOrders } from '../lib/cardOrder';
 import { germanVoices, sound } from '../lib/sound';
 import { HOTKEY_LABELS, SOUNDS } from '../lib/soundboard';
+import { SFX, sfxAll, type SfxKey } from '../lib/sfx';
+
+/** Spielt einen Effekt zur Probe */
+function previewSfx(k: SfxKey) {
+  if (k === 'announce') sound.announce('re');
+  else if (k === 'deal') sound.deal(4);
+  else if (k === 'achievement') sound.achievement('rare');
+  else if (k === 'reaction') sound.reaction('applaus');
+  else sound[k]();
+}
 import { assignKey, type BindAction, type BindGroup, BIND_ACTIONS, BINDINGS, keyLabel, RESERVED_CODES, resetKeys, useKeys } from '../lib/keybinds';
 
 /** Feste Tasten, die sich nicht umbelegen lassen */
@@ -360,15 +370,36 @@ function SoundTab({ game }: { game: Exclude<SettingsScope, 'all'> | null }) {
             </button>
           </Row>
         )}
-        {prefs.sound && (
-          <Toggle
-            checked={prefs.uiSounds}
-            onChange={(v) => setPref('uiSounds', v)}
-            label="Klick- und Hover-Töne"
-            hint="Leise Töne für Knöpfe, Schalter und Dialoge."
-          />
-        )}
       </Group>
+      {prefs.sound && (
+        <Group
+          title="Einzelne Sounds"
+          hint="Jeden Effekt für sich an- oder abwählen. Beim Einschalten hörst du ihn einmal."
+          action={
+            <button
+              type="button"
+              className="tag text-[10px] text-white/55 hover:text-white"
+              onClick={() => setPref('sfx', sfxAll(!SFX.every((x) => prefs.sfx[x.key])))}
+            >
+              {SFX.every((x) => prefs.sfx[x.key]) ? 'Alle aus' : 'Alle an'}
+            </button>
+          }
+        >
+          {SFX.map((x) => (
+            <Toggle
+              key={x.key}
+              checked={prefs.sfx[x.key]}
+              onChange={(v) => {
+                setPref('sfx', { ...prefs.sfx, [x.key]: v });
+                // kurz warten, bis die Einstellung beim Ton angekommen ist
+                if (v) setTimeout(() => previewSfx(x.key), 60);
+              }}
+              label={x.label}
+              hint={'hint' in x ? x.hint : undefined}
+            />
+          ))}
+        </Group>
+      )}
       <Group title="Musik" hint="Jazz im Hauptmenü. Am Tisch blendet sie aus.">
         <Toggle checked={prefs.music} onChange={(v) => setPref('music', v)} label="Hintergrundmusik" />
         {prefs.music && (
