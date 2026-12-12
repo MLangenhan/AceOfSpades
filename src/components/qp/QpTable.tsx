@@ -88,6 +88,7 @@ export function QpTable({
   busy,
   onAct,
   onGuess,
+  lead,
   lobby,
   overScreen,
   sheetAction,
@@ -102,6 +103,8 @@ export function QpTable({
   busy: boolean;
   onAct: (a: QpAction) => void;
   onGuess: (value: number) => void;
+  /** Aufdecken und nächste Frage: darf ich das (Gastgeber), wer macht es sonst, was passiert */
+  lead?: { mine: boolean; host: string; run: (k: 'reveal' | 'next') => void };
   lobby?: ReactNode;
   overScreen?: ReactNode;
   sheetAction?: ReactNode;
@@ -118,7 +121,7 @@ export function QpTable({
   const mine = mySeat >= 0 ? state.seats[mySeat] : null;
   const legal = mySeat >= 0 && state.phase === 'bet' ? legalOf(state, mySeat) : null;
   const myTurn = !!legal;
-  const live = state.phase === 'guess' || state.phase === 'bet';
+  const live = state.phase === 'guess' || state.phase === 'bet' || state.phase === 'reveal';
   const now = useNow(live);
   const pot = potSize(state);
   const [sb, bb] = blindsAt(state.level, state.settings.startCoins);
@@ -176,6 +179,11 @@ export function QpTable({
       const r = REACT_ACTIONS.findIndex((a) => matches(e, a));
       if (reactions && r >= 0) {
         reactions.send(REACTION_KINDS[r]);
+        return;
+      }
+      if (lead?.mine && !busy && (e.code === 'Enter' || e.code === 'NumpadEnter') && (state.phase === 'reveal' || state.phase === 'done')) {
+        e.preventDefault();
+        lead.run(state.phase === 'reveal' ? 'reveal' : 'next');
         return;
       }
       if (!legal) return;
@@ -351,7 +359,24 @@ export function QpTable({
   const rightSeats = others.slice(half, half + 3);
   const bottomSeats = [order[0], ...others.slice(half + 3)];
   // Seitenkameras so groß, dass drei übereinander auf den Bildschirm passen
-  const sideW = Math.round(Math.max(170, Math.min(340, ((vp.h - 150) / 3 - 34) * (4 / 3))));
+  const sideW = Math.round(Math.max(170, Math.min(340, ((vp.h - 130) / 3 - 34) * (4 / 3))));
+  const bottomW = Math.round(sideW * 0.8);
+  const feltH = Math.round(Math.max(120, Math.min(210, vp.h - 740)));
+  /** Wo die Chips eines Spielers auf dem Tisch liegen (Prozent), passend zu seiner Kamera */
+  const chipSpots = new Map<number, [number, number]>();
+  if (wide) {
+    leftSeats.forEach((i, k) => chipSpots.set(i, [9, 22 + (56 * (k + 0.5)) / leftSeats.length]));
+    rightSeats.forEach((i, k) => chipSpots.set(i, [91, 22 + (56 * (k + 0.5)) / rightSeats.length]));
+    bottomSeats.forEach((i, k) => chipSpots.set(i, [50 + (k - (bottomSeats.length - 1) / 2) * 18, 80]));
+  } else {
+    order.forEach((i, k) => {
+      const a = Math.PI / 2 + (k * 2 * Math.PI) / order.length;
+      chipSpots.set(i, [50 + 40 * Math.cos(a), 50 + 34 * Math.sin(a)]);
+    });
+  }
+  const felt = live || state.phase === 'done' ? (
+    <PokerFelt state={state} spots={chipSpots} lastRound={lastRound} nameOf={nameOf} height={wide ? feltH : 150} bb={bb} />
+  ) : null;
 
   const infoBar = state.phase !== 'lobby' && (
     <div className="grid grid-cols-2 items-center gap-x-4 gap-y-1 rounded-2xl bg-black/40 px-4 py-2 shadow-card ring-1 ring-gold-400/25 sm:grid-cols-4">
@@ -441,6 +466,22 @@ export function QpTable({
                   : 'Geheim tippen – danach wird gesetzt. Wer nicht tippt, ist in dieser Runde raus.'}
           </span>
         </form>
+      ) : (state.phase === 'reveal' || state.phase === 'done') && lead ? (
+        lead.mine ? (
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <span className="text-sm text-white/60">{state.phase === 'reveal' ? 'Setzrunde vorbei.' : 'Frage aufgelöst.'}</span>
+            <button className="btn-primary min-w-44 gap-2" disabled={busy} onClick={() => lead.run(state.phase === 'reveal' ? 'reveal' : 'next')}>
+              {state.phase === 'reveal' ? `${STAGE_LABEL[Math.min(3, state.stage + 1)]} aufdecken` : 'Nächste Frage'}
+              <kbd className="hidden rounded border border-current/30 px-1 text-[10px] opacity-60 sm:inline">Enter</kbd>
+            </button>
+          </div>
+        ) : (
+          <span className="text-center text-sm text-white/65">
+            {state.phase === 'reveal'
+              ? `Warte auf ${lead.host}: ${STAGE_LABEL[Math.min(3, state.stage + 1)]} wird gleich aufgedeckt …`
+              : `Warte auf ${lead.host}: gleich kommt die nächste Frage …`}
+          </span>
+        )
       ) : legal ? (
         <>
           <button className="btn-secondary min-w-20 gap-2" disabled={busy} onClick={() => play({ type: 'fold' })}>
@@ -519,7 +560,7 @@ export function QpTable({
   );
 
   const sideSeat = (i: number) => (
-    <div key={i} style={{ width: sideW }}>
+    <div key={i} style={{ width: bottomSeats.includes(i) ? bottomW : sideW }}>
       {seatNode(i)}
     </div>
   );
@@ -528,22 +569,25 @@ export function QpTable({
     <div className="felt relative isolate flex min-h-0 flex-1 flex-col overflow-y-auto 2xl:grid 2xl:grid-cols-[minmax(0,1fr)_360px] 2xl:overflow-hidden">
       {wide ? (
         // Großer Bildschirm: Kameras links, rechts und unten um den Tisch, in der Mitte Frage, Hinweise und Antwort
-        <section className="relative grid min-h-full shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] gap-5 p-4 xl:gap-8 xl:p-6 2xl:min-h-0 2xl:overflow-y-auto" aria-label="Tisch">
-          <div className="flex flex-col items-center justify-center gap-4">{leftSeats.map(sideSeat)}</div>
-          <div className="flex min-w-0 flex-col items-center gap-3">
+        <section className="relative grid min-h-full shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] gap-4 p-3 xl:gap-6 2xl:min-h-0 2xl:overflow-y-auto" aria-label="Tisch">
+          {/* Kameras in die Ecken, in der Mitte Frage, Tisch und Bedienung */}
+          <div className="flex flex-col justify-between gap-3">{leftSeats.map(sideSeat)}</div>
+          <div className="flex min-w-0 flex-col items-center gap-2.5">
             <div className="w-full max-w-3xl">{infoBar}</div>
             <div className="w-full max-w-3xl">{center}</div>
+            {felt && <div className="my-auto w-full max-w-3xl py-1">{felt}</div>}
             {timers}
             <div className="w-full max-w-3xl">{controls}</div>
-            <div className="mt-auto flex flex-wrap items-end justify-center gap-5 pt-2">{bottomSeats.map(sideSeat)}</div>
+            <div className="flex flex-wrap items-end justify-center gap-5">{bottomSeats.map(sideSeat)}</div>
           </div>
-          <div className="flex flex-col items-center justify-center gap-4">{rightSeats.map(sideSeat)}</div>
+          <div className="flex flex-col justify-between gap-3">{rightSeats.map(sideSeat)}</div>
           {overlay}
         </section>
       ) : (
         <section className="relative flex shrink-0 flex-col" aria-label="Tisch">
           <div className="mx-3 mt-3 md:mx-6">{infoBar}</div>
           <div className="mx-auto mt-4 w-full max-w-3xl px-3">{center}</div>
+          {felt && <div className="mx-auto mt-4 w-full max-w-3xl px-3">{felt}</div>}
           <div className="mx-auto mt-5 grid w-full max-w-5xl gap-x-3 gap-y-5 px-3 md:px-6" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
             {order.map((i) => seatNode(i))}
           </div>
@@ -561,6 +605,88 @@ export function QpTable({
         </SectionLabel>
         <Scoreboard state={state} me={me} nameOf={nameOf} />
       </aside>
+    </div>
+  );
+}
+
+const CHIP_COLORS = ['#c0392b', '#1f5fa8', '#1e8449', '#1b1b1b', '#7d3c98', '#d4ac0d'];
+
+/** Ein Chipstapel: je mehr Coins, desto höher */
+function ChipStack({ amount, bb, big }: { amount: number; bb: number; big?: boolean }) {
+  const n = Math.max(1, Math.min(big ? 10 : 7, Math.round(Math.log2(amount / Math.max(1, bb) + 1)) + 1));
+  const w = big ? 34 : 26;
+  const h = big ? 12 : 10;
+  return (
+    <div className="relative" style={{ width: w, height: h + (n - 1) * 3.5 }} aria-hidden>
+      {Array.from({ length: n }, (_, k) => (
+        <span
+          key={k}
+          className="absolute left-0 rounded-[50%] border-2 border-dashed border-white/75 shadow-[0_1px_2px_rgba(0,0,0,0.6)]"
+          style={{ bottom: k * 3.5, width: w, height: h, background: CHIP_COLORS[k % CHIP_COLORS.length] }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** Pokertisch in der Mitte: vor jedem Spieler seine Chips im Pot, in der Mitte der Pot */
+function PokerFelt({
+  state,
+  spots,
+  lastRound,
+  nameOf,
+  height,
+  bb,
+}: {
+  state: QpState;
+  spots: Map<number, [number, number]>;
+  lastRound: QpRoundRecord | undefined;
+  nameOf: (uid: string) => string;
+  height: number;
+  bb: number;
+}) {
+  const done = state.phase === 'done' && lastRound;
+  const pot = done ? lastRound.pots.reduce((n, p) => n + p.amount, 0) : potSize(state);
+  const winners = done ? [...new Set(lastRound.pots.flatMap((p) => p.winners))] : [];
+  return (
+    <div
+      className="relative mx-auto w-full overflow-hidden rounded-[999px] border-[7px] border-[#5a3a20] shadow-[inset_0_0_50px_rgba(0,0,0,0.65),0_12px_30px_rgba(0,0,0,0.45)]"
+      style={{ height, background: 'radial-gradient(ellipse at center, #1f7a4d 0%, #135a37 55%, #0b3a23 100%)' }}
+    >
+      <div className="pointer-events-none absolute inset-3 rounded-[999px] ring-1 ring-gold-300/20" />
+      {/* Pot */}
+      <div className="absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1">
+        {pot > 0 && <ChipStack amount={pot} bb={bb} big />}
+        <motion.div key={pot} initial={{ scale: 1.2 }} animate={{ scale: 1 }} className="rounded-full bg-black/55 px-3 py-0.5 text-center ring-1 ring-gold-400/30">
+          <span className="tag mr-1.5 text-[9px] text-white/50">Pot</span>
+          <span className="display text-lg text-gold-300 tabular-nums">{fmt(pot)}</span>
+        </motion.div>
+        {done && winners.length > 0 && (
+          <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} className="tag text-[10px] whitespace-nowrap text-white/80">
+            → {winners.map(nameOf).join(' & ')}
+          </motion.div>
+        )}
+      </div>
+      {/* Einsätze der Spieler */}
+      {!done &&
+        state.seats.map((x, i) => {
+          const at = spots.get(i);
+          if (!at || x.committed <= 0) return null;
+          return (
+            <motion.div
+              key={x.uid}
+              layout
+              initial={{ opacity: 0, scale: 0.6 }}
+              animate={{ opacity: x.folded ? 0.55 : 1, scale: 1 }}
+              className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5"
+              style={{ left: `${at[0]}%`, top: `${at[1]}%` }}
+              title={`${nameOf(x.uid)}: ${fmt(x.committed)} im Pot`}
+            >
+              <ChipStack amount={x.committed} bb={bb} />
+              <span className="rounded bg-black/55 px-1 text-[10px] font-semibold text-white/90 tabular-nums">{fmt(x.committed)}</span>
+            </motion.div>
+          );
+        })}
     </div>
   );
 }
@@ -631,8 +757,8 @@ function QuestionCard({
     { label: 'Antwort', text: q.answer !== null ? fmtAnswer(q.answer, q.unit) : null, answer: true, wait: 'vor der letzten Setzrunde' },
   ];
   return (
-    <motion.div key={q.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-3">
-      <div className="relative rounded-2xl bg-felt-950/80 px-5 py-5 text-center shadow-card ring-1 ring-gold-400/30 sm:px-8 sm:py-6">
+    <motion.div key={q.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-2">
+      <div className="relative rounded-2xl bg-felt-950/80 px-5 py-4 text-center shadow-card ring-1 ring-gold-400/30 sm:px-8">
         <div className="flex items-center justify-center gap-2">
           <span className="tag rounded-full bg-gold-400/15 px-2 py-0.5 text-[10px] text-gold-200">{q.category || 'Frage'}</span>
           <span className="tag text-[10px] text-white/40">{state.phase === 'guess' ? 'Jetzt tippen' : STAGE_LABEL[state.stage]}</span>
@@ -651,11 +777,11 @@ function QuestionCard({
         <span className="h-px flex-1 bg-gradient-to-l from-transparent to-gold-400/50" />
       </div>
 
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-1.5">
         {rows.map((r, i) => (
           <div
             key={r.label}
-            className={`relative flex min-h-12 items-center justify-center overflow-hidden rounded-xl px-4 py-2 text-center ring-1 ${
+            className={`relative flex min-h-10 items-center justify-center overflow-hidden rounded-xl px-4 py-2 text-center ring-1 ${
               r.text
                 ? r.answer
                   ? 'bg-gold-400 text-felt-950 ring-gold-200'

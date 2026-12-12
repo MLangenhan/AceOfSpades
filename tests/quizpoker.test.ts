@@ -8,8 +8,10 @@ import {
   guess,
   legalOf,
   normalizeCustom,
+  nextQuestion,
   nudge,
   publicQp,
+  reveal,
   QP_CATALOG,
   type QpQuestion,
   type QpState,
@@ -33,7 +35,11 @@ function game(players = ['a', 'b', 'c'], answers = [100, 200, 300, 400, 500], se
 /** Alle checken bzw. callen, bis die Runde vorbei ist */
 function callDown(s: QpState): QpState {
   let n = 0;
-  while (s.phase === 'bet' && n++ < 100) {
+  while ((s.phase === 'bet' || s.phase === 'reveal') && n++ < 100) {
+    if (s.phase === 'reveal') {
+      s = reveal(s, seq([0]), 0);
+      continue;
+    }
     const l = legalOf(s, s.turn!)!;
     s = act(s, s.turn!, l.canCheck ? { type: 'check' } : { type: 'call' }, seq([0]), 0);
   }
@@ -98,7 +104,13 @@ describe('Quiz-Poker: Ablauf', () => {
     expect(s.turn).toBe(0); // nach dem Big Blind
     const stages: number[] = [];
     let n = 0;
-    while (s.phase === 'bet' && n++ < 50) {
+    while ((s.phase === 'bet' || s.phase === 'reveal') && n++ < 50) {
+      if (s.phase === 'reveal') {
+        // Ohne den Gastgeber geht es nicht weiter
+        expect(() => nudge(s, seq([0]), 1e12)).toThrow();
+        s = reveal(s, seq([0]), 0);
+        continue;
+      }
       if (!stages.includes(s.stage)) stages.push(s.stage);
       if (s.stage === 1) expect(s.question?.hints).toEqual(['H1']);
       if (s.stage === 3) expect(s.question?.answer).toBe(100);
@@ -172,7 +184,7 @@ describe('Quiz-Poker: Ablauf', () => {
     for (let r = 0; r < 10; r++) {
       for (let i = 0; i < 3; i++) s = guess(s, i, i === 2 ? s.history.length * 100 + 100 : 5, seq([0]), 0);
       s = callDown(s);
-      if (s.phase === 'done') s = nudge(s, seq([0]), 1e9);
+      if (s.phase === 'done') s = nextQuestion(s, seq([0]), 1e9);
     }
     expect(s.phase).toBe('over');
     expect(s.round).toBe(10);
@@ -194,7 +206,8 @@ describe('Quiz-Poker: Ablauf', () => {
         const l = legalOf(s, s.turn!)!;
         const x = r();
         s = act(s, s.turn!, x < 0.15 ? { type: 'fold' } : x < 0.35 && l.canRaise ? { type: 'raise', to: l.maxTo } : l.canCheck ? { type: 'check' } : { type: 'call' }, r, 0);
-      } else if (s.phase === 'done') s = nudge(s, r, 1e12);
+      } else if (s.phase === 'reveal') s = reveal(s, r, 0);
+      else if (s.phase === 'done') s = nextQuestion(s, r, 1e12);
       expect(total(s)).toBe(20000);
     }
     expect(s.phase).toBe('over');
@@ -230,7 +243,8 @@ describe('Quiz-Poker: Zeitablauf', () => {
     expect(t.phase).toBe('done');
     expect(total(t)).toBe(before);
     expect(t.seats.every((x) => x.chips === x.startChips + 0 || x.chips === 10000)).toBe(true);
-    const u = nudge(t, seq([0]), t.roundEndedAt + 10_000);
+    expect(() => nudge(t, seq([0]), t.roundEndedAt + 1e9)).toThrow();
+    const u = nextQuestion(t, seq([0]), t.roundEndedAt + 10_000);
     expect(u.phase).toBe('guess');
     expect(u.round).toBe(2);
   });

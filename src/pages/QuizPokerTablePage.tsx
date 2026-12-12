@@ -341,6 +341,11 @@ export function QuizPokerTablePage() {
         plate={!othersHere}
         busy={busy}
         onAct={(a) => run((id) => qpApi.act(id, a))}
+        lead={{
+          mine: isHost || !t.members.some((m) => m.user_id === table.host_id),
+          host: t.members.find((m) => m.user_id === table.host_id)?.display_name ?? 'den Gastgeber',
+          run: (k) => run((id) => (k === 'reveal' ? qpApi.reveal(id) : qpApi.next(id))),
+        }}
         onGuess={(v) => {
           t.setMyGuess(state.round, v);
           void run((id) => qpApi.guess(id, v));

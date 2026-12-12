@@ -1,4 +1,4 @@
-import { NEXT_ROUND_FOLD_MS, NEXT_ROUND_MS, type QpAction, type QpQuestion, type QpSettings, type QpState, TURN_MS } from '@quizpoker';
+import { type QpAction, type QpQuestion, type QpSettings, type QpState, TURN_MS } from '@quizpoker';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from './auth';
 import { api as dokoApi, displayOf, errorMessage, type Member, NAMETAG_COLS, supabase, type TableRow } from './supabase';
@@ -37,6 +37,8 @@ export const qpApi = {
   guess: (tableId: string, value: number) => call({ type: 'guess', tableId, value }),
   act: (tableId: string, action: QpAction) => call({ type: 'act', tableId, action }),
   nudge: (tableId: string) => call({ type: 'nudge', tableId }),
+  reveal: (tableId: string) => call({ type: 'reveal', tableId }),
+  next: (tableId: string) => call({ type: 'next', tableId }),
   questions: async (tableId: string) => (await call({ type: 'questions', tableId })).questions ?? [],
   setQuestions: (tableId: string, list: CustomQuestionInput[]) => call({ type: 'setQuestions', tableId, list }),
   reset: (tableId: string) => call({ type: 'reset', tableId }),
@@ -290,14 +292,8 @@ export function useQpTable(code: string) {
   };
 }
 
-/** Was als Nächstes automatisch passieren muss: nächste Frage, Tippzeit oder Zugzeit abgelaufen */
+/** Was als Nächstes automatisch passieren muss: Tippzeit oder Zugzeit abgelaufen (Aufdecken und nächste Frage macht der Gastgeber) */
 export function pendingStep(s: QpState, now: number): { at: number } | null {
-  if (s.phase === 'done') {
-    const last = s.history[s.history.length - 1];
-    return {
-      at: s.roundEndedAt + (last?.showdown ? NEXT_ROUND_MS : NEXT_ROUND_FOLD_MS),
-    };
-  }
   if (s.phase === 'guess') {
     const missing = s.seats.filter((x) => !x.out && !x.guessed);
     if (missing.length && missing.every((x) => x.away)) return { at: now };

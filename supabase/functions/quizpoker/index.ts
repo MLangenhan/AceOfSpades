@@ -6,7 +6,9 @@
 //   { type: 'start' }               → Gastgeber: Spiel starten
 //   { type: 'guess', value }        → eigenen Tipp abgeben (änderbar, bis alle getippt haben)
 //   { type: 'act', action }         → Fold, Check, Call, Raise (mit to)
-//   { type: 'nudge' }               → nächste Frage nach der Pause; Tipp- und Zugzeit abgelaufen
+//   { type: 'reveal' }              → Gastgeber: nächsten Hinweis bzw. die Antwort aufdecken
+//   { type: 'next' }                → Gastgeber: nächste Frage
+//   { type: 'nudge' }               → Tipp- und Zugzeit abgelaufen
 //   { type: 'reset' }               → Gastgeber (oder jeder nach Spielende): zurück in die Lobby
 
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
@@ -16,6 +18,7 @@ import {
   createTable,
   guess,
   MAX_SEATS,
+  nextQuestion,
   normalizeCustom,
   normalizeQpSettings,
   nudge,
@@ -23,6 +26,7 @@ import {
   QP_CATALOG,
   type QpAction,
   QpError,
+  reveal,
   type QpQuestion,
   type QpRoundRecord,
   type QpState,
@@ -79,7 +83,9 @@ async function loadTable(db: SupabaseClient, tableId: string, userId: string) {
   const rows = (seated ?? []) as { user_id: string; seat: number; spectator: boolean }[];
   if (!rows.some((r) => r.user_id === userId)) throw new QpError('Du sitzt nicht an diesem Tisch.');
   const players = rows.filter((r) => !r.spectator).map((r) => r.user_id).slice(0, MAX_SEATS);
-  return { table: table as TableInfo, players };
+  // Ist der Gastgeber gegangen, darf jeder am Tisch aufdecken und weiterschalten
+  const hostGone = !rows.some((r) => r.user_id === (table as TableInfo).host_id);
+  return { table: table as TableInfo, players, hostGone };
 }
 
 async function loadState(db: SupabaseClient, tableId: string): Promise<{ state: QpState; custom: QpQuestion[] } | null> {
@@ -218,7 +224,7 @@ function parseQuestions(list: unknown): QpQuestion[] {
 }
 
 async function handle(db: SupabaseClient, userId: string, body: Body): Promise<unknown> {
-  const { table, players } = await loadTable(db, body.tableId, userId);
+  const { table, players, hostGone } = await loadTable(db, body.tableId, userId);
   const stored = await loadState(db, table.id);
   const settings = normalizeQpSettings(table.settings);
   const host = table.host_id === userId;
@@ -264,6 +270,14 @@ async function handle(db: SupabaseClient, userId: string, body: Body): Promise<u
     case 'act':
       if (seat < 0) throw new QpError('Du hast an diesem Tisch keinen Platz.');
       s = act(s, seat, parseAction(body.action), undefined, now);
+      break;
+    case 'reveal':
+      if (!host && !hostGone) throw new QpError('Nur der Gastgeber deckt auf.');
+      s = reveal(s, undefined, now);
+      break;
+    case 'next':
+      if (!host && !hostGone) throw new QpError('Nur der Gastgeber startet die nächste Frage.');
+      s = nextQuestion(s, undefined, now);
       break;
     case 'nudge':
       s = nudge(s, undefined, now);

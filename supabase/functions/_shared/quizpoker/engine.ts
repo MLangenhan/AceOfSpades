@@ -64,7 +64,8 @@ export function blindsAt(level: number, startCoins: number): [number, number] {
 /** Stufen einer Runde: 0 = nur die Frage, 1 und 2 = Hinweise, 3 = Antwort bekannt */
 export type QpStage = 0 | 1 | 2 | 3;
 export const STAGE_LABEL = ['Frage', 'Hinweis 1', 'Hinweis 2', 'Antwort'] as const;
-export type QpPhase = 'lobby' | 'guess' | 'bet' | 'done' | 'over';
+/** reveal: Setzrunde vorbei, der Gastgeber deckt den nächsten Hinweis bzw. die Antwort auf */
+export type QpPhase = 'lobby' | 'guess' | 'bet' | 'reveal' | 'done' | 'over';
 export type QpActionKind = 'fold' | 'check' | 'call' | 'raise' | 'allin' | 'sb' | 'bb';
 export type QpAction = { type: 'fold' } | { type: 'check' } | { type: 'call' } | { type: 'raise'; to: number };
 
@@ -440,20 +441,33 @@ function advance(s: QpState, from: number, rng: Rng, now: number): QpState {
   return nextStage(s, rng, now);
 }
 
-/** Setzrunde fertig: nächster Hinweis bzw. die Antwort, nach der letzten Runde der Showdown */
-function nextStage(s: QpState, rng: Rng, now: number): QpState {
+/** Setzrunde fertig: nach der letzten der Showdown, sonst wartet der Tisch auf den Gastgeber */
+function nextStage(s: QpState, _rng: Rng, now: number): QpState {
   const seats = s.seats.map((x) => ({ ...x, bet: 0, acted: false }));
   if (s.stage >= 3) return finishRound({ ...s, seats }, now);
-  const stage = (s.stage + 1) as QpStage;
   const [, bb] = blindsAt(s.level, s.settings.startCoins);
-  const next: QpState = { ...s, seats, stage, question: publicQuestion(s.current!, stage, false), currentBet: 0, minRaise: bb, turn: null };
-  // Alle bis auf höchstens einen sind All-in: alles aufdecken
-  if (seats.filter(canAct).length <= 1) return nextStage(next, rng, now);
-  for (let k = 1; k <= seats.length; k++) {
-    const i = (s.button + k) % seats.length;
-    if (canAct(seats[i])) return { ...next, turn: i, turnSince: now };
+  return { ...s, seats, phase: 'reveal', currentBet: 0, minRaise: bb, turn: null, turnSince: now };
+}
+
+/** Gastgeber deckt auf: Hinweis 1, Hinweis 2 bzw. die Antwort; danach wird wieder gesetzt */
+export function reveal(prev: QpState, _rng: Rng = secureRandom, now = Date.now()): QpState {
+  if (prev.phase !== 'reveal') throw new QpError('Gerade gibt es nichts aufzudecken.');
+  const stage = Math.min(3, prev.stage + 1) as QpStage;
+  const next: QpState = { ...prev, stage, phase: 'bet', question: publicQuestion(prev.current!, stage, false), turn: null, version: prev.version + 1 };
+  // Alle bis auf höchstens einen sind All-in: nicht mehr setzen, nur noch aufdecken
+  if (next.seats.filter(canAct).length > 1) {
+    for (let k = 1; k <= next.seats.length; k++) {
+      const i = (prev.button + k) % next.seats.length;
+      if (canAct(next.seats[i])) return { ...next, turn: i, turnSince: now };
+    }
   }
-  return nextStage(next, rng, now);
+  return stage >= 3 ? finishRound(next, now) : { ...next, phase: 'reveal', turnSince: now };
+}
+
+/** Gastgeber startet die nächste Frage */
+export function nextQuestion(prev: QpState, rng: Rng = secureRandom, now = Date.now()): QpState {
+  if (prev.phase !== 'done') throw new QpError('Die Frage läuft noch.');
+  return startRound(prev, rng, now);
 }
 
 /** Abstand eines Tipps zur Antwort */
@@ -581,12 +595,8 @@ function finishGame(s: QpState, now: number): QpState {
 
 /** Zeitüberschreitung, Abwesende, die Pause zwischen den Runden */
 export function nudge(s: QpState, rng: Rng = secureRandom, now = Date.now()): QpState {
-  if (s.phase === 'done') {
-    const last = s.history[s.history.length - 1];
-    const wait = last?.showdown ? NEXT_ROUND_MS : NEXT_ROUND_FOLD_MS;
-    if (now - s.roundEndedAt < wait) throw new QpError('Die nächste Frage kommt gleich.');
-    return startRound(s, rng, now);
-  }
+  if (s.phase === 'done') throw new QpError('Der Gastgeber startet die nächste Frage.');
+  if (s.phase === 'reveal') throw new QpError('Der Gastgeber deckt als Nächstes auf.');
   if (s.phase === 'guess') {
     const missing = s.seats.filter((x) => !x.out && !x.guessed);
     const timeUp = now - s.guessSince >= s.settings.guessSeconds * 1000;
