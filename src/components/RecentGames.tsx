@@ -113,21 +113,21 @@ function DealtHands({ game, name }: { game: GameRow; name: (id: string) => strin
   // Stilles Solo (stille Hochzeit) spielt mit normalen Trümpfen
   const kind = v.revealedKind ?? v.kind;
   const mode = trumpMode({ kind: kind === 'silentSolo' ? 'normal' : kind, solo: v.solo });
-  const w = 30;
+  const w = 50;
   return (
-    <div className="mt-1.5 flex flex-col gap-1.5">
+    <div className="mt-2 flex flex-col gap-2.5">
       {(v.dealtHands ?? []).map((cards, pos) => {
         const party = r.reTeam.includes(pos) ? 're' : r.kontraTeam.includes(pos) ? 'kontra' : null;
         const sorted = arrangeHand(cards, { mode, schweinchen: hasSchweinchen(v, cards) }, 'trumpFirst', null);
         return (
-          <div key={pos} className="flex items-center gap-2">
-            <span className="flex w-24 shrink-0 items-center gap-1.5">
+          <div key={pos} className="flex flex-col gap-1">
+            <span className="flex items-center gap-1.5">
               {party && <PartyBadge party={party} small />}
-              <span className="truncate text-[12px] text-white/75">{name(game.players[pos])}</span>
+              <span className="truncate text-[13px] text-white/80">{name(game.players[pos])}</span>
             </span>
             <div className="flex min-w-0 overflow-x-auto py-0.5">
               {sorted.map((c, i) => (
-                <PlayingCard key={c} card={c} width={w} style={{ marginLeft: i ? -w * 0.5 : 0 }} className="shrink-0 ring-1 ring-black/20" />
+                <PlayingCard key={c} card={c} width={w} style={{ marginLeft: i ? -w * 0.42 : 0 }} className="shrink-0 ring-1 ring-black/20" />
               ))}
             </div>
           </div>
