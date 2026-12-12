@@ -59,6 +59,13 @@ describe('Quiz-Poker: Katalog', () => {
     }
   });
 
+  it('nur Antworten über 200, Runden immer mit Angabe worauf', () => {
+    for (const x of QP_CATALOG) {
+      expect(Math.abs(x.answer), x.text).toBeGreaterThan(200);
+      if (/gerundet|runden/i.test(x.text)) expect(x.text).toMatch(/auf (ganze|eine|zwei|Hundert|Tausend|Zehn)/);
+    }
+  });
+
   it('prüft eigene Fragen', () => {
     expect(normalizeCustom({ text: 'Wie viele?', answer: 7, unit: 'Stück', hints: ['a'] }, 0)).toMatchObject({ id: 'c1', answer: 7, hints: ['a', 'Kein weiterer Hinweis.'] });
     expect(normalizeCustom({ text: '', answer: 3 }, 0)).toBeNull();
