@@ -221,3 +221,17 @@ describe('Quiz-Poker: Ablauf', () => {
     expect(ach2).toContain('qp_bluff');
   });
 });
+
+describe('Quiz-Poker: Zeitablauf', () => {
+  it('tippt niemand, bekommen alle ihre Blinds zurück und es geht weiter', () => {
+    const s = game();
+    const before = total(s);
+    const t = nudge(s, seq([0]), s.guessSince + s.settings.guessSeconds * 1000);
+    expect(t.phase).toBe('done');
+    expect(total(t)).toBe(before);
+    expect(t.seats.every((x) => x.chips === x.startChips + 0 || x.chips === 10000)).toBe(true);
+    const u = nudge(t, seq([0]), t.roundEndedAt + 10_000);
+    expect(u.phase).toBe('guess');
+    expect(u.round).toBe(2);
+  });
+});

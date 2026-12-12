@@ -120,7 +120,9 @@ export function useQpTable(code: string) {
 
   const accept = useCallback((row: { state: QpState; version: number } | null) => {
     if (!row) return;
-    setState((cur) => (cur && cur.version > row.state.version ? cur : row.state));
+    // Die Version der Zeile zählt (der Stand darin kann aus älteren Spielen abweichen)
+    const version = typeof row.version === 'number' ? row.version : row.state.version;
+    setState((cur) => (cur && cur.version > version ? cur : { ...row.state, version }));
   }, []);
 
   const loadMembers = useCallback(async (tableId: string) => {

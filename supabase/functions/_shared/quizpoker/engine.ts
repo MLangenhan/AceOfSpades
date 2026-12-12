@@ -470,7 +470,9 @@ function finishRound(s: QpState, now: number): QpState {
   const won = s.seats.map(() => 0);
   const pots: QpPot[] = [];
   let prevLevel = 0;
-  for (const lvl of levels) {
+  // Niemand mehr im Spiel (keiner hat getippt): jeder bekommt seinen Einsatz zurück
+  if (!contenders.length) s.seats.forEach((x, i) => (won[i] = x.committed));
+  else for (const lvl of levels) {
     const payers = s.seats.filter((x) => x.committed >= lvl).length;
     const amount = (lvl - prevLevel) * payers;
     const eligible = contenders.filter(({ x }) => x.committed >= lvl).map(({ i }) => i);

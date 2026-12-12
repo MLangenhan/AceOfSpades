@@ -13,7 +13,7 @@ import {
   standings,
   TURN_MS,
 } from '@quizpoker';
-import { Check, HelpCircle, Lightbulb, Trophy } from 'lucide-react';
+import { Check, HelpCircle, Lightbulb, Lock, Trophy } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { keyLabel, matches, REACT_ACTIONS, useKeys } from '../../lib/keybinds';
@@ -343,165 +343,219 @@ export function QpTable({
     );
   };
 
-  return (
-    <div className="felt relative isolate flex min-h-0 flex-1 flex-col overflow-y-auto lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:overflow-hidden xl:grid-cols-[minmax(0,1fr)_380px]">
-      <section className="relative flex shrink-0 flex-col lg:min-h-0 lg:overflow-y-auto" aria-label="Tisch">
-        {/* Infoleiste */}
-        {state.phase !== 'lobby' && (
-          <div className="mx-3 mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 rounded-xl bg-black/30 px-4 py-2 ring-1 ring-white/[0.06] md:mx-6">
-            <Info
-              label={state.settings.end === 'questions' ? 'Frage' : 'Runde'}
-              value={state.settings.end === 'questions' ? `${state.round}/${state.settings.questions}` : String(state.round)}
+  // ---- Sitzordnung: du unten, die anderen im Uhrzeigersinn links hoch und rechts runter ----
+  const wide = vp.w >= 1024;
+  const others = order.slice(1);
+  const half = Math.min(3, Math.ceil(others.length / 2));
+  const leftSeats = others.slice(0, half).reverse();
+  const rightSeats = others.slice(half, half + 3);
+  const bottomSeats = [order[0], ...others.slice(half + 3)];
+  // Seitenkameras so groß, dass drei übereinander auf den Bildschirm passen
+  const sideW = Math.round(Math.max(170, Math.min(340, ((vp.h - 150) / 3 - 34) * (4 / 3))));
+
+  const infoBar = state.phase !== 'lobby' && (
+    <div className="grid grid-cols-2 items-center gap-x-4 gap-y-1 rounded-2xl bg-black/40 px-4 py-2 shadow-card ring-1 ring-gold-400/25 sm:grid-cols-4">
+      <Info
+        label={state.settings.end === 'questions' ? 'Frage' : 'Runde'}
+        value={state.settings.end === 'questions' ? `${state.round}/${state.settings.questions}` : String(state.round)}
+      />
+      <Info label="Pot" value={fmt(lastRound ? lastRound.pots.reduce((n, p) => n + p.amount, 0) : pot)} gold />
+      <Info label="Einsatz" value={fmt(state.currentBet)} />
+      <Info label="Blinds" value={`${fmt(sb)} / ${fmt(bb)}`} />
+    </div>
+  );
+
+  const center =
+    state.phase === 'lobby' ? (
+      <LobbyIntro />
+    ) : state.phase === 'over' ? (
+      <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="panel p-6 text-center">
+        <Trophy className="mx-auto size-8 text-gold-300" />
+        <div className="display mt-2 text-3xl text-gold-300 uppercase sm:text-4xl">{standings(state)[0] ? `${nameOf(standings(state)[0].uid)} gewinnt` : 'Spiel vorbei'}</div>
+        <div className="tag mt-1 text-[10px] text-white/55">
+          {state.round} Fragen · {mine?.place ? `du wirst ${mine.place}.` : ''}
+        </div>
+      </motion.div>
+    ) : (
+      state.question && <QuestionCard state={state} lastRound={lastRound} me={me} nameOf={nameOf} myGuess={mine?.guess ?? null} />
+    );
+
+  const timers = (
+    <>
+      {guessLeft !== null && (
+        <div className="flex w-full max-w-md items-center gap-2" title={`Noch ${Math.ceil(guessLeft / 1000)} s zum Tippen`}>
+          <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/10">
+            <div
+              className={`h-full transition-[width] duration-200 ${guessLeft < 10_000 ? 'bg-kontra' : 'bg-gold-400'}`}
+              style={{ width: `${(guessLeft / (state.settings.guessSeconds * 1000)) * 100}%` }}
             />
-            <Info label="Pot" value={fmt(lastRound ? lastRound.pots.reduce((n, p) => n + p.amount, 0) : pot)} gold />
-            <Info label="Einsatz" value={fmt(state.currentBet)} />
-            <Info label="Blinds" value={`${fmt(sb)}/${fmt(bb)}`} />
-            <StageDots stage={state.phase === 'guess' ? -1 : state.stage} />
           </div>
-        )}
-
-        {/* Frage */}
-        <div className="mx-auto mt-4 w-full max-w-3xl px-3">
-          {state.phase === 'lobby' ? (
-            <LobbyIntro />
-          ) : state.phase === 'over' ? (
-            <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="panel p-6 text-center">
-              <Trophy className="mx-auto size-8 text-gold-300" />
-              <div className="display mt-2 text-3xl text-gold-300 uppercase sm:text-4xl">{standings(state)[0] ? `${nameOf(standings(state)[0].uid)} gewinnt` : 'Spiel vorbei'}</div>
-              <div className="tag mt-1 text-[10px] text-white/55">
-                {state.round} Fragen · {mine?.place ? `du wirst ${mine.place}.` : ''}
-              </div>
-            </motion.div>
-          ) : (
-            state.question && <QuestionCard state={state} lastRound={lastRound} me={me} nameOf={nameOf} myGuess={mine?.guess ?? null} />
-          )}
+          <span className="tag w-8 text-right text-[10px] text-white/55 tabular-nums">{Math.ceil(guessLeft / 1000)}s</span>
         </div>
-
-        {/* Kameras */}
-        <div className="mx-auto mt-5 grid w-full max-w-5xl gap-x-3 gap-y-5 px-3 md:px-6" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
-          {order.map((i) => seatNode(i))}
+      )}
+      {turnLeft !== null && turnUid && (
+        <div className="flex w-full max-w-md items-center gap-2" title={`${nameOf(turnUid)}: noch ${Math.ceil(turnLeft / 1000)} s`}>
+          <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/10">
+            <div className={`h-full transition-[width] duration-200 ${turnUid === me ? 'bg-gold-400' : 'bg-white/40'}`} style={{ width: `${(turnLeft / TURN_MS) * 100}%` }} />
+          </div>
+          <span className="tag w-8 text-right text-[10px] text-white/55 tabular-nums">{Math.ceil(turnLeft / 1000)}s</span>
         </div>
-        {overlay}
+      )}
+    </>
+  );
 
-        {/* Steuerung */}
-        <div className="sticky bottom-0 z-40 mx-auto mt-auto flex w-full max-w-3xl flex-col items-center gap-2 px-3 pt-5 pb-3 lg:static">
-          {guessLeft !== null && (
-            <div className="h-1 w-full max-w-md overflow-hidden rounded-full bg-white/10" title={`Noch ${Math.ceil(guessLeft / 1000)} s zum Tippen`}>
-              <div
-                className={`h-full transition-[width] duration-200 ${guessLeft < 10_000 ? 'bg-kontra' : 'bg-gold-400'}`}
-                style={{
-                  width: `${(guessLeft / (state.settings.guessSeconds * 1000)) * 100}%`,
-                }}
-              />
-            </div>
-          )}
-          {turnLeft !== null && turnUid && (
-            <div className="h-1 w-full max-w-md overflow-hidden rounded-full bg-white/10" title={`${nameOf(turnUid)}: noch ${Math.ceil(turnLeft / 1000)} s`}>
-              <div className={`h-full transition-[width] duration-200 ${turnUid === me ? 'bg-gold-400' : 'bg-white/40'}`} style={{ width: `${(turnLeft / TURN_MS) * 100}%` }} />
-            </div>
-          )}
-          <div className="panel flex min-h-[72px] w-full flex-wrap items-center justify-center gap-2 p-3 sm:gap-3">
-            {state.phase === 'lobby' ? (
-              lobby
-            ) : state.phase === 'over' ? (
-              overScreen
-            ) : canGuess ? (
-              <form onSubmit={submitGuess} className="flex w-full flex-wrap items-center justify-center gap-2">
-                <label className="sr-only" htmlFor="qp-guess">
-                  Dein Tipp
-                </label>
-                <div className="relative w-full max-w-xs">
+  const controls = (
+    <div className="panel flex min-h-[72px] w-full flex-wrap items-center justify-center gap-2 p-3 sm:gap-3">
+      {state.phase === 'lobby' ? (
+        lobby
+      ) : state.phase === 'over' ? (
+        overScreen
+      ) : canGuess ? (
+        <form onSubmit={submitGuess} className="flex w-full flex-wrap items-center justify-center gap-2">
+          <label className="sr-only" htmlFor="qp-guess">
+            Dein Tipp
+          </label>
+          <div className="relative w-full max-w-xs">
+            <input
+              id="qp-guess"
+              autoFocus
+              inputMode="decimal"
+              autoComplete="off"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder={mine?.guessed ? 'Tipp ändern …' : 'Dein Tipp …'}
+              className="w-full rounded-lg bg-black/40 px-3 py-2.5 pr-16 text-lg font-semibold tabular-nums text-white ring-1 ring-white/15 outline-none placeholder:text-white/30 focus:ring-gold-300"
+            />
+            {state.question?.unit && <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-white/45">{state.question.unit}</span>}
+          </div>
+          <button className="btn-primary min-w-28" disabled={busy || parsed === null}>
+            {mine?.guessed ? 'Ändern' : 'Tippen'}
+          </button>
+          <span className="w-full text-center text-xs text-white/50">
+            {draft && parsed === null
+              ? 'Bitte eine Zahl eingeben, z. B. 1.250 oder 2,5 Mio.'
+              : draft && parsed !== null
+                ? `= ${fmtAnswer(parsed, state.question?.unit)}`
+                : mine?.guessed
+                  ? `Dein Tipp: ${fmtAnswer(mine.guess ?? 0, state.question?.unit)} · warte auf die anderen …`
+                  : 'Geheim tippen – danach wird gesetzt. Wer nicht tippt, ist in dieser Runde raus.'}
+          </span>
+        </form>
+      ) : legal ? (
+        <>
+          <button className="btn-secondary min-w-20 gap-2" disabled={busy} onClick={() => play({ type: 'fold' })}>
+            Fold <Kbd code={keyOf('pk.fold')[0]} />
+          </button>
+          <button className="btn-primary min-w-28 gap-2" disabled={busy} onClick={callOrCheck}>
+            {legal.canCheck ? 'Check' : legal.toCall >= mine!.chips ? `All-in ${fmt(legal.toCall)}` : `Call ${fmt(legal.toCall)}`} <Kbd code={keyOf('pk.call')[0]} />
+          </button>
+          {legal.canRaise && (
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <div className="flex flex-col gap-1">
+                <div className="flex items-center gap-2">
                   <input
-                    id="qp-guess"
-                    autoFocus
-                    inputMode="decimal"
-                    autoComplete="off"
-                    value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
-                    placeholder={mine?.guessed ? 'Tipp ändern …' : 'Dein Tipp …'}
-                    className="w-full rounded-lg bg-black/40 px-3 py-2.5 pr-16 text-lg font-semibold tabular-nums text-white ring-1 ring-white/15 outline-none placeholder:text-white/30 focus:ring-gold-300"
+                    type="range"
+                    min={legal.minTo}
+                    max={legal.maxTo}
+                    step={Math.max(1, Math.round(bb / 2))}
+                    value={raiseTo}
+                    onChange={(e) => setRaiseTo(clampRaise(Number(e.target.value)))}
+                    className="w-32 accent-[#d9b45a] sm:w-40"
+                    aria-label="Erhöhen auf"
                   />
-                  {state.question?.unit && <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-white/45">{state.question.unit}</span>}
+                  <input
+                    type="number"
+                    min={legal.minTo}
+                    max={legal.maxTo}
+                    step={Math.max(1, Math.round(bb / 2))}
+                    value={raiseTo}
+                    onChange={(e) => setRaiseTo(Number(e.target.value))}
+                    onBlur={() => setRaiseTo(clampRaise(raiseTo))}
+                    className="w-24 rounded-md bg-black/40 px-2 py-1 text-sm font-semibold tabular-nums text-white ring-1 ring-white/15 outline-none focus:ring-gold-300"
+                    aria-label="Betrag"
+                  />
                 </div>
-                <button className="btn-primary min-w-28" disabled={busy || parsed === null}>
-                  {mine?.guessed ? 'Ändern' : 'Tippen'}
-                </button>
-                <span className="w-full text-center text-xs text-white/50">
-                  {draft && parsed === null
-                    ? 'Bitte eine Zahl eingeben, z. B. 1.250 oder 2,5 Mio.'
-                    : draft && parsed !== null
-                      ? `= ${fmtAnswer(parsed, state.question?.unit)}`
-                      : mine?.guessed
-                        ? `Dein Tipp: ${fmtAnswer(mine.guess ?? 0, state.question?.unit)} · warte auf die anderen …`
-                        : 'Geheim tippen – danach wird gesetzt. Wer nicht tippt, ist in dieser Runde raus.'}
-                </span>
-              </form>
-            ) : legal ? (
-              <>
-                <button className="btn-secondary min-w-20 gap-2" disabled={busy} onClick={() => play({ type: 'fold' })}>
-                  Fold <Kbd code={keyOf('pk.fold')[0]} />
-                </button>
-                <button className="btn-primary min-w-28 gap-2" disabled={busy} onClick={callOrCheck}>
-                  {legal.canCheck ? 'Check' : legal.toCall >= mine!.chips ? `All-in ${fmt(legal.toCall)}` : `Call ${fmt(legal.toCall)}`} <Kbd code={keyOf('pk.call')[0]} />
-                </button>
-                {legal.canRaise && (
-                  <div className="flex flex-wrap items-center justify-center gap-2">
-                    <div className="flex flex-col gap-1">
-                      <input
-                        type="range"
-                        min={legal.minTo}
-                        max={legal.maxTo}
-                        step={Math.max(1, Math.round(bb / 2))}
-                        value={raiseTo}
-                        onChange={(e) => setRaiseTo(clampRaise(Number(e.target.value)))}
-                        className="w-36 accent-[#d9b45a] sm:w-44"
-                        aria-label="Erhöhen auf"
-                      />
-                      <div className="flex gap-1">
-                        {presets.map(([label, v]) => (
-                          <button
-                            key={label}
-                            className="tag rounded bg-white/[0.06] px-1.5 py-0.5 text-[9px] text-white/60 hover:text-white"
-                            onClick={() => setRaiseTo(clampRaise(v))}
-                          >
-                            {label}
-                          </button>
-                        ))}
-                        <button
-                          className="tag rounded bg-white/[0.06] px-1.5 py-0.5 text-[9px] text-white/60 hover:text-white"
-                          onClick={() => setRaiseTo(legal.maxTo)}
-                          title={keyLabel(keyOf('pk.allin')[0] ?? '')}
-                        >
-                          All-in
-                        </button>
-                      </div>
-                    </div>
-                    <button className="btn-primary min-w-32 gap-2" disabled={busy} onClick={() => raise()}>
-                      {raiseTo >= legal.maxTo ? 'All-in' : state.currentBet === 0 ? 'Setzen' : 'Erhöhen auf'} {fmt(raiseTo)} <Kbd code={keyOf('pk.raise')[0]} />
+                <div className="flex flex-wrap gap-1">
+                  {presets.map(([label, v]) => (
+                    <button
+                      key={label}
+                      className="tag rounded bg-white/[0.06] px-1.5 py-0.5 text-[9px] text-white/60 hover:text-white"
+                      onClick={() => setRaiseTo(clampRaise(v))}
+                    >
+                      {label}
                     </button>
-                  </div>
-                )}
-              </>
-            ) : (
-              <span className="text-center text-sm text-white/65">
-                {mine?.out
-                  ? `Ausgeschieden${mine.place ? ` · Platz ${mine.place}` : ''} – du kannst weiter zuschauen.`
-                  : state.phase === 'guess'
-                    ? 'Es wird getippt …'
-                    : state.phase === 'done'
-                      ? 'Gleich kommt die nächste Frage …'
-                      : turnUid
-                        ? mine?.folded
-                          ? `Du bist ausgestiegen · ${nameOf(turnUid)} ist dran …`
-                          : `${nameOf(turnUid)} ist dran …`
-                        : 'Die Tipps werden aufgedeckt …'}
-              </span>
-            )}
-          </div>
-        </div>
-      </section>
+                  ))}
+                  <button
+                    className="tag rounded bg-white/[0.06] px-1.5 py-0.5 text-[9px] text-white/60 hover:text-white"
+                    onClick={() => setRaiseTo(legal.maxTo)}
+                    title={keyLabel(keyOf('pk.allin')[0] ?? '')}
+                  >
+                    All-in
+                  </button>
+                </div>
+              </div>
+              <button className="btn-primary min-w-32 gap-2" disabled={busy} onClick={() => raise()}>
+                {clampRaise(raiseTo) >= legal.maxTo ? 'All-in' : state.currentBet === 0 ? 'Setzen' : 'Erhöhen auf'} {fmt(clampRaise(raiseTo))} <Kbd code={keyOf('pk.raise')[0]} />
+              </button>
+            </div>
+          )}
+        </>
+      ) : (
+        <span className="text-center text-sm text-white/65">
+          {mine?.out
+            ? `Ausgeschieden${mine.place ? ` · Platz ${mine.place}` : ''} – du kannst weiter zuschauen.`
+            : state.phase === 'guess'
+              ? 'Es wird getippt …'
+              : state.phase === 'done'
+                ? 'Gleich kommt die nächste Frage …'
+                : turnUid
+                  ? mine?.folded
+                    ? `Du bist ausgestiegen · ${nameOf(turnUid)} ist dran …`
+                    : `${nameOf(turnUid)} ist dran …`
+                  : 'Die Tipps werden aufgedeckt …'}
+        </span>
+      )}
+    </div>
+  );
 
-      <aside className="flex min-h-0 flex-col border-white/[0.06] bg-felt-900/60 p-4 sm:p-5 lg:border-l">
+  const sideSeat = (i: number) => (
+    <div key={i} style={{ width: sideW }}>
+      {seatNode(i)}
+    </div>
+  );
+
+  return (
+    <div className="felt relative isolate flex min-h-0 flex-1 flex-col overflow-y-auto 2xl:grid 2xl:grid-cols-[minmax(0,1fr)_360px] 2xl:overflow-hidden">
+      {wide ? (
+        // Großer Bildschirm: Kameras links, rechts und unten um den Tisch, in der Mitte Frage, Hinweise und Antwort
+        <section className="relative grid min-h-full shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] gap-5 p-4 xl:gap-8 xl:p-6 2xl:min-h-0 2xl:overflow-y-auto" aria-label="Tisch">
+          <div className="flex flex-col items-center justify-center gap-4">{leftSeats.map(sideSeat)}</div>
+          <div className="flex min-w-0 flex-col items-center gap-3">
+            <div className="w-full max-w-3xl">{infoBar}</div>
+            <div className="w-full max-w-3xl">{center}</div>
+            {timers}
+            <div className="w-full max-w-3xl">{controls}</div>
+            <div className="mt-auto flex flex-wrap items-end justify-center gap-5 pt-2">{bottomSeats.map(sideSeat)}</div>
+          </div>
+          <div className="flex flex-col items-center justify-center gap-4">{rightSeats.map(sideSeat)}</div>
+          {overlay}
+        </section>
+      ) : (
+        <section className="relative flex shrink-0 flex-col" aria-label="Tisch">
+          <div className="mx-3 mt-3 md:mx-6">{infoBar}</div>
+          <div className="mx-auto mt-4 w-full max-w-3xl px-3">{center}</div>
+          <div className="mx-auto mt-5 grid w-full max-w-5xl gap-x-3 gap-y-5 px-3 md:px-6" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+            {order.map((i) => seatNode(i))}
+          </div>
+          {overlay}
+          <div className="sticky bottom-0 z-40 mx-auto mt-auto flex w-full max-w-3xl flex-col items-center gap-2 px-3 pt-5 pb-3">
+            {timers}
+            {controls}
+          </div>
+        </section>
+      )}
+
+      <aside className="flex min-h-0 flex-col border-t border-white/[0.06] bg-felt-900/60 p-4 sm:p-5 2xl:border-t-0 2xl:border-l">
         <SectionLabel n="01" action={sheetAction}>
           Spielstand
         </SectionLabel>
@@ -526,21 +580,11 @@ function blindSeats(s: QpState): { button: number; sb: number; bb: number } | nu
 
 function Info({ label, value, gold }: { label: string; value: string; gold?: boolean }) {
   return (
-    <div className="flex items-baseline gap-1.5">
-      <span className="tag text-[9px] text-white/45">{label}</span>
-      <motion.span key={value} initial={{ scale: 1.15 }} animate={{ scale: 1 }} className={`text-sm font-bold tabular-nums ${gold ? 'text-gold-300' : 'text-white/90'}`}>
+    <div className="flex items-baseline justify-center gap-2">
+      <span className="tag text-[10px] text-white/45">{label}</span>
+      <motion.span key={value} initial={{ scale: 1.15 }} animate={{ scale: 1 }} className={`display text-2xl tabular-nums ${gold ? 'text-gold-300' : 'text-white'}`}>
         {value}
       </motion.span>
-    </div>
-  );
-}
-
-function StageDots({ stage }: { stage: number }) {
-  return (
-    <div className="flex items-center gap-1" aria-label={stage < 0 ? 'Tippen' : STAGE_LABEL[stage]}>
-      {STAGE_LABEL.map((l, i) => (
-        <span key={l} title={l} className={`h-1.5 rounded-full transition-all ${i <= stage ? 'w-5 bg-gold-300' : 'w-1.5 bg-white/20'}`} />
-      ))}
     </div>
   );
 }
@@ -581,64 +625,73 @@ function QuestionCard({
   myGuess: number | null;
 }) {
   const q = state.question!;
-  const hints = [0, 1];
+  const rows: { label: string; text: string | null; answer?: boolean; wait: string }[] = [
+    { label: 'Hinweis 1', text: q.hints[0] ?? null, wait: 'nach der ersten Setzrunde' },
+    { label: 'Hinweis 2', text: q.hints[1] ?? null, wait: 'nach der zweiten Setzrunde' },
+    { label: 'Antwort', text: q.answer !== null ? fmtAnswer(q.answer, q.unit) : null, answer: true, wait: 'vor der letzten Setzrunde' },
+  ];
   return (
-    <motion.div key={q.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="panel relative overflow-hidden p-4 sm:p-5">
-      <div className="flex items-center gap-2">
-        <span className="tag rounded-full bg-gold-400/15 px-2 py-0.5 text-[10px] text-gold-200">{q.category || 'Frage'}</span>
-        <span className="tag text-[10px] text-white/40">{state.phase === 'guess' ? 'Jetzt tippen' : STAGE_LABEL[state.stage]}</span>
-      </div>
-      <h2 className="mt-2 text-lg leading-snug font-semibold text-white sm:text-2xl">{q.text}</h2>
-      <div className="mt-3 grid gap-2 sm:grid-cols-2">
-        {hints.map((i) => {
-          const h = q.hints[i];
-          return (
-            <div
-              key={i}
-              className={`flex min-h-10 items-start gap-2 rounded-lg px-3 py-2 text-sm ring-1 ${h ? 'bg-white/[0.06] text-white/85 ring-white/10' : 'bg-black/20 text-white/30 ring-white/[0.04]'}`}
-            >
-              <Lightbulb className={`mt-0.5 size-4 shrink-0 ${h ? 'text-gold-300' : 'text-white/20'}`} />
-              <AnimatePresence mode="wait">
-                {h ? (
-                  <motion.span key="h" initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }}>
-                    {h}
-                  </motion.span>
-                ) : (
-                  <span key="p">
-                    Hinweis {i + 1} kommt nach der {i === 0 ? 'ersten' : 'zweiten'} Setzrunde
-                  </span>
-                )}
-              </AnimatePresence>
-            </div>
-          );
-        })}
-      </div>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-        <AnimatePresence mode="wait">
-          {q.answer !== null ? (
-            <motion.div
-              key="a"
-              initial={{ opacity: 0, scale: 0.85 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="flex items-baseline gap-2 rounded-lg bg-gold-400 px-3 py-1.5 text-felt-950 shadow-card"
-            >
-              <span className="tag text-[10px] opacity-75">Antwort</span>
-              <span className="text-xl font-black tabular-nums">{fmtAnswer(q.answer, q.unit)}</span>
-            </motion.div>
-          ) : (
-            <span key="n" className="tag rounded-lg bg-black/25 px-3 py-1.5 text-[10px] text-white/40">
-              Antwort kommt vor der letzten Setzrunde
-            </span>
-          )}
-        </AnimatePresence>
+    <motion.div key={q.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-3">
+      <div className="relative rounded-2xl bg-felt-950/80 px-5 py-5 text-center shadow-card ring-1 ring-gold-400/30 sm:px-8 sm:py-6">
+        <div className="flex items-center justify-center gap-2">
+          <span className="tag rounded-full bg-gold-400/15 px-2 py-0.5 text-[10px] text-gold-200">{q.category || 'Frage'}</span>
+          <span className="tag text-[10px] text-white/40">{state.phase === 'guess' ? 'Jetzt tippen' : STAGE_LABEL[state.stage]}</span>
+        </div>
+        <h2 className="mt-2 text-xl leading-snug font-bold text-white sm:text-2xl xl:text-3xl">{q.text}</h2>
         {myGuess !== null && (state.phase === 'guess' || state.phase === 'bet') && (
-          <span className="text-sm text-white/70">
+          <p className="mt-2 text-sm text-white/65">
             Dein Tipp: <b className="text-white tabular-nums">{fmtAnswer(myGuess, q.unit)}</b>
-          </span>
+          </p>
         )}
       </div>
+
+      <div className="flex items-center gap-3 px-2" aria-hidden>
+        <span className="h-px flex-1 bg-gradient-to-r from-transparent to-gold-400/50" />
+        <span className="tag text-[11px] tracking-[0.3em] text-gold-300">♠ Hinweise &amp; Antwort ♠</span>
+        <span className="h-px flex-1 bg-gradient-to-l from-transparent to-gold-400/50" />
+      </div>
+
+      <div className="flex flex-col gap-2">
+        {rows.map((r, i) => (
+          <div
+            key={r.label}
+            className={`relative flex min-h-12 items-center justify-center overflow-hidden rounded-xl px-4 py-2 text-center ring-1 ${
+              r.text
+                ? r.answer
+                  ? 'bg-gold-400 text-felt-950 ring-gold-200'
+                  : 'bg-white/[0.08] text-white ring-white/15'
+                : i % 2
+                  ? 'bg-black/35 ring-white/[0.06]'
+                  : 'bg-kontra/15 ring-kontra/20'
+            }`}
+          >
+            <AnimatePresence mode="wait">
+              {r.text ? (
+                <motion.span key="t" initial={{ opacity: 0, rotateX: 90 }} animate={{ opacity: 1, rotateX: 0 }} className="flex items-center gap-2">
+                  {r.answer ? (
+                    <>
+                      <span className="tag text-[10px] opacity-70">Antwort</span>
+                      <span className="text-xl font-black tabular-nums">{r.text}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Lightbulb className="size-4 shrink-0 text-gold-300" />
+                      <span className="text-sm sm:text-base">{r.text}</span>
+                    </>
+                  )}
+                </motion.span>
+              ) : (
+                <span key="l" className="flex items-center gap-2 rounded-full bg-black/45 px-3 py-1 ring-1 ring-white/10" title={`Kommt ${r.wait}`}>
+                  <Lock className="size-3.5 text-white/60" />
+                  <span className="tag text-[10px] text-white/75">{r.label}</span>
+                </span>
+              )}
+            </AnimatePresence>
+          </div>
+        ))}
+      </div>
       {lastRound && <RoundHeadline record={lastRound} me={me} nameOf={nameOf} />}
-      {q.source && <p className="mt-2 text-[11px] text-white/35">Quelle: {q.source}</p>}
+      {q.source && <p className="text-center text-[11px] text-white/35">Quelle: {q.source}</p>}
     </motion.div>
   );
 }

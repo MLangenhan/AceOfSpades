@@ -83,9 +83,15 @@ async function loadTable(db: SupabaseClient, tableId: string, userId: string) {
 }
 
 async function loadState(db: SupabaseClient, tableId: string): Promise<{ state: QpState; custom: QpQuestion[] } | null> {
-  const { data } = await db.from('qp_secrets').select('state, custom').eq('table_id', tableId).maybeSingle();
+  const [{ data }, { data: pub }] = await Promise.all([
+    db.from('qp_secrets').select('state, custom').eq('table_id', tableId).maybeSingle(),
+    db.from('qp_sessions').select('version').eq('table_id', tableId).maybeSingle(),
+  ]);
   if (!data?.state) return null;
-  return { state: data.state as QpState, custom: (Array.isArray(data.custom) ? data.custom : []) as QpQuestion[] };
+  // Maßgeblich ist die Version der Zeile (darauf prüft qp_save); der Spielstand trägt dieselbe Nummer
+  const state = data.state as QpState;
+  if (pub && typeof pub.version === 'number') state.version = pub.version;
+  return { state, custom: (Array.isArray(data.custom) ? data.custom : []) as QpQuestion[] };
 }
 
 /** Eine Zeile je Spieler und Frage; Tipp und Abweichung nur, wenn aufgedeckt */
@@ -146,6 +152,9 @@ async function persist(db: SupabaseClient, tableId: string, before: QpState | nu
   const records = before ? after.history.filter((h) => h.round > lastBefore) : [];
   if (after.history.length > KEEP_HISTORY) after = { ...after, history: after.history.slice(-KEEP_HISTORY) };
   const over = before !== null && after.phase === 'over' && before.phase !== 'over';
+  // Ein Speichern = genau eine Version weiter, egal wie viele Schritte die Engine gezählt hat
+  // (sonst laufen Zeile und Stand auseinander und jeder weitere Zug gilt als veraltet)
+  after = { ...after, version: before ? before.version + 1 : 0 };
 
   // Neue oder geänderte Tipps: jeder sieht nur den eigenen
   const guesses = after.seats
