@@ -143,7 +143,7 @@ describe('Quiz-Poker: Ablauf', () => {
     expect(s.seats[0].folded).toBe(true);
   });
 
-  it('alle anderen steigen aus: Pot ohne Showdown, Tipps bleiben verdeckt', () => {
+  it('alle anderen steigen aus: Pot ohne Showdown, Tipps danach trotzdem offen', () => {
     let s = game();
     for (const [i, v] of [[0, 1], [1, 2], [2, 3]]) s = guess(s, i, v, seq([0]), 0);
     s = act(s, 0, { type: 'raise', to: 1000 }, seq([0]), 0);
@@ -154,7 +154,8 @@ describe('Quiz-Poker: Ablauf', () => {
     expect(rec.showdown).toBe(false);
     expect(rec.seats.find((x) => x.uid === 'a')!.won).toBe(1300);
     const pub = publicQp(s).history[0];
-    expect(pub.seats.every((x) => x.guess === null)).toBe(true);
+    // Nach der Auflösung sind alle Tipps offen
+    expect(pub.seats.map((x) => x.guess)).toEqual([1, 2, 3]);
     // Die Antwort wird trotzdem gezeigt
     expect(s.question?.answer).toBe(100);
   });

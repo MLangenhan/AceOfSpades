@@ -247,7 +247,8 @@ export function QpTable({
     const rec = lastRound?.seats.find((y) => y.uid === x.uid);
     const won = rec && rec.won > 0 ? rec.won : undefined;
     const isTurn = turnUid === x.uid;
-    const showGuess = rec?.shown && rec.guess !== null;
+    // Nach der Auflösung sieht jeder alle Tipps, auch von denen, die ausgestiegen sind
+    const showGuess = !!rec && rec.guess !== null;
     const ownGuess = x.uid === me && x.guess !== null && (state.phase === 'guess' || state.phase === 'bet');
     const inPot = live || state.phase === 'done' ? x.committed : 0;
     const folded = x.folded && !x.out && (live || state.phase === 'done');
@@ -309,7 +310,10 @@ export function QpTable({
             className={`absolute top-1.5 right-1.5 z-30 rounded-lg px-2 py-0.5 text-right shadow-card ring-1 ${rec!.best ? 'bg-gold-400 text-felt-950 ring-gold-200' : 'bg-black/75 text-white ring-white/15'}`}
           >
             <div className="text-xs font-bold tabular-nums">{fmtAnswer(rec!.guess!, '')}</div>
-            <div className="text-[9px] opacity-80">{pctErr(rec!.error ?? 0)}</div>
+            <div className="text-[9px] opacity-80">
+              {pctErr(rec!.error ?? 0)}
+              {rec!.folded ? ' · ausgestiegen' : ''}
+            </div>
           </motion.div>
         )}
         {/* Rolle und letzte Aktion oben links */}

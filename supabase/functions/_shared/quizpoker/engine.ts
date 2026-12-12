@@ -610,14 +610,13 @@ export function nudge(s: QpState, rng: Rng = secureRandom, now = Date.now()): Qp
   return act(s, s.turn, legal.canCheck ? { type: 'check' } : { type: 'fold' }, rng, now);
 }
 
-/** Öffentliche Ansicht: Tipps verdeckt (bis zum Showdown), Fragen-Stapel und Antwort geheim */
+/** Öffentliche Ansicht: Tipps der laufenden Frage verdeckt, nach der Auflösung alle offen; Fragen-Stapel und Antwort geheim */
 export function publicQp(s: QpState): QpState {
   return {
     ...s,
     current: null,
     deck: [],
     seats: s.seats.map((x) => ({ ...x, guess: null })),
-    history: s.history.map((h) => ({ ...h, seats: h.seats.map((x) => (x.shown ? x : { ...x, guess: null, error: null, best: false })) })),
   };
 }
 
