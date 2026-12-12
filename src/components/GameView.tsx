@@ -312,6 +312,15 @@ export function GameView({
     if (queens.reduce((a, b) => a + b, 0) < 2) return null;
     return queens[pos] > 0 ? 're' : 'kontra';
   };
+  /** Zuschauer: Augen je Partei aus den fertigen Stichen (live) */
+  const liveScore = (() => {
+    const pts = { re: 0, kontra: 0, open: 0 };
+    for (const t of pastTricks) {
+      if (t.winner == null || t.cards.length < 4) continue;
+      pts[partyOfPos(t.winner) ?? 'open'] += sumAugen(t.cards);
+    }
+    return pts;
+  })();
   const [lessons, setLessons] = useState<LessonItem[]>([]);
   const [conceptQueue, setConceptQueue] = useState<ConceptKey[]>([]);
   const [conceptNotes, setConceptNotes] = useState<ConceptKey[]>(seenConcepts);
@@ -1159,8 +1168,10 @@ export function GameView({
     </div>
   );
 
+  const scoreEl = serverSpectate && view.phase === 'playing' && <LiveScore {...liveScore} />;
   const peekEl = showPeek && (
     <div className="flex w-full flex-col items-center gap-2">
+      {scoreEl}
       {/* Lernmodus: unten, wo Zuschauer sonst keine Hand haben – Regeln und Kartenübersicht */}
       {!mobile && learning && (
         <div className="flex w-full items-end justify-center gap-4">
@@ -1588,5 +1599,36 @@ function WatchPill({ short, long }: { short: string; long: string }) {
       </span>
       <span className="text-[10px] leading-snug text-white/45">{long}</span>
     </span>
+  );
+}
+
+/** Zuschauer: laufender Augenstand Re gegen Kontra (240 Augen im Spiel, 121 gewinnt für Re) */
+function LiveScore({ re, kontra, open }: { re: number; kontra: number; open: number }) {
+  const total = 240;
+  return (
+    <div className="w-full max-w-md rounded-xl bg-black/30 px-3 py-2 ring-1 ring-white/[0.06]" aria-label={`Re ${re} Augen, Kontra ${kontra} Augen`}>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="flex items-baseline gap-2">
+          <span className="tag text-[10px] text-sky-300">Re</span>
+          <motion.span key={re} initial={{ scale: 1.35 }} animate={{ scale: 1 }} className="display text-2xl text-white tabular-nums">
+            {re}
+          </motion.span>
+        </span>
+        <span className="tag text-[10px] text-white/40">{open > 0 ? `${open} Augen noch unklar` : 'Augen'}</span>
+        <span className="flex items-baseline gap-2">
+          <motion.span key={kontra} initial={{ scale: 1.35 }} animate={{ scale: 1 }} className="display text-2xl text-white tabular-nums">
+            {kontra}
+          </motion.span>
+          <span className="tag text-[10px] text-rose-300">Kontra</span>
+        </span>
+      </div>
+      <div className="relative mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-white/10">
+        <div className="h-full bg-sky-400 transition-[width] duration-500" style={{ width: `${(re / total) * 100}%` }} />
+        <div className="h-full bg-white/25 transition-[width] duration-500" style={{ width: `${(open / total) * 100}%` }} />
+        <div className="ml-auto h-full bg-rose-400 transition-[width] duration-500" style={{ width: `${(kontra / total) * 100}%` }} />
+        {/* 121 Augen: Re gewinnt */}
+        <div className="absolute inset-y-0 w-px bg-white/70" style={{ left: `${(121 / total) * 100}%` }} />
+      </div>
+    </div>
   );
 }
