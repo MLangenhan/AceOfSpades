@@ -566,10 +566,10 @@ export function QpTable({
   );
 
   return (
-    <div className="felt relative isolate flex min-h-0 flex-1 flex-col overflow-y-auto 2xl:grid 2xl:grid-cols-[minmax(0,1fr)_360px] 2xl:overflow-hidden">
+    <div className="felt relative isolate flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto 2xl:grid 2xl:grid-cols-[minmax(0,1fr)_360px] 2xl:overflow-hidden">
       {wide ? (
         // Großer Bildschirm: Kameras links, rechts und unten um den Tisch, in der Mitte Frage, Hinweise und Antwort
-        <section className="relative grid min-h-full shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] gap-4 p-3 xl:gap-6 2xl:min-h-0 2xl:overflow-y-auto" aria-label="Tisch">
+        <section className="relative grid min-h-full shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] gap-4 p-3 xl:gap-6 2xl:min-h-0 2xl:overflow-x-hidden 2xl:overflow-y-auto" aria-label="Tisch">
           {/* Kameras in die Ecken, in der Mitte Frage, Tisch und Bedienung */}
           <div className="flex flex-col justify-between gap-3">{leftSeats.map(sideSeat)}</div>
           <div className="flex min-w-0 flex-col items-center gap-2.5">
