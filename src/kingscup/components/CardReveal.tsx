@@ -1,7 +1,7 @@
 import { motion, useReducedMotion } from 'motion/react';
-import { RotateCw, Undo2 } from 'lucide-react';
+import { BookOpen, Link2, RotateCw, Undo2 } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { cardInfo, type KcDraw, type KcGame, nameOf, nextPlayer, patchCardUi } from '../engine';
+import { cardInfo, counts, drinksWith, type KcDraw, type KcGame, nameOf, nextPlayer, patchCardUi } from '../engine';
 import { CardUiProvider, useUiValue } from './cardUi';
 import { DiceTool } from './DiceTool';
 import { Glass } from './Glass';
@@ -32,6 +32,8 @@ export interface CardRevealProps {
   actor: boolean;
   /** Kamera der ziehenden Person (online) */
   drawerTile?: ReactNode;
+  /** Regeln & Buddies öffnen */
+  onRules?: () => void;
 }
 
 /** Overlay der gezogenen Karte: Karte, Aufgabe, Werkzeug, „Erledigt“ */
@@ -43,7 +45,7 @@ export function CardReveal(props: CardRevealProps) {
   );
 }
 
-function Reveal({ game, draw, onDone, onUndo, update, drawerTile }: CardRevealProps) {
+function Reveal({ game, draw, onDone, onUndo, update, drawerTile, onRules }: CardRevealProps) {
   const info = cardInfo(game, draw);
   const tool = info.tool;
   const reduce = useReducedMotion();
@@ -84,6 +86,13 @@ function Reveal({ game, draw, onDone, onUndo, update, drawerTile }: CardRevealPr
   }, [tool, kingNo]);
 
   const nextName = nextPlayer(game).name;
+  const activeRules = counts(game).activeRules.length;
+  // Wer trinkt hier mit? Ziehende Person und Ausgewählte, jeweils mit ihren Buddies
+  const alongs = [draw.by, ...picked]
+    .filter((id, i, all) => all.indexOf(id) === i)
+    .map((id) => [id, drinksWith(game, id)] as const)
+    .filter(([, with_]) => with_.length > 0);
+  const newBuddy = tool?.kind === 'buddy' && picked[0] ? picked[0] : null;
   const other = picked[0] ? nameOf(game, picked[0]) : null;
 
   return (
@@ -102,9 +111,17 @@ function Reveal({ game, draw, onDone, onUndo, update, drawerTile }: CardRevealPr
             {drawerTile}
             <div className="kc-label truncate text-kc-gold">{drawer} zieht</div>
           </div>
-          <button type="button" onClick={() => setFlipped((f) => !f)} className="inline-flex h-11 items-center gap-1.5 rounded-xl px-2 text-[13px] font-medium text-kc-muted hover:text-kc-cream" aria-pressed={flipped}>
-            <RotateCw size={15} aria-hidden /> Umdrehen
-          </button>
+          <div className="flex shrink-0 items-center">
+            {onRules && (
+              <button type="button" onClick={onRules} className="inline-flex h-11 items-center gap-1.5 rounded-xl px-2 text-[13px] font-medium text-kc-muted hover:text-kc-cream" aria-label="Regeln & Buddies">
+                <BookOpen size={15} aria-hidden /> Regeln
+                {activeRules > 0 && <span className="rounded-full bg-kc-gold px-1.5 text-[11px] leading-[18px] font-bold text-kc-900">{activeRules}</span>}
+              </button>
+            )}
+            <button type="button" onClick={() => setFlipped((f) => !f)} className="inline-flex h-11 items-center gap-1.5 rounded-xl px-2 text-[13px] font-medium text-kc-muted hover:text-kc-cream" aria-pressed={flipped}>
+              <RotateCw size={15} aria-hidden /> <span className="max-[380px]:sr-only">Umdrehen</span>
+            </button>
+          </div>
         </div>
         {/* Mittelteil darf scrollen, der Knopf bleibt unten */}
         <div className="-mx-4 min-h-0 flex-1 overflow-y-auto px-4 pb-3">
@@ -175,6 +192,25 @@ function Reveal({ game, draw, onDone, onUndo, update, drawerTile }: CardRevealPr
             {tool?.kind === 'left' && (
               <div className="kc-panel px-4 py-3 text-[16px] text-kc-body">
                 Links von dir: <span className="font-semibold text-kc-cream">{game.players[(drawerIdx + 1) % game.players.length]?.name}</span>
+              </div>
+            )}
+            {(alongs.length > 0 || newBuddy) && (
+              <div className="rounded-2xl border border-kc-drink/30 bg-kc-drink/[0.07] px-3.5 py-2.5 text-[14px] leading-snug text-kc-body">
+                <div className="kc-label mb-1 flex items-center gap-1.5 text-[10px] text-kc-drink">
+                  <Link2 size={12} aria-hidden /> Trinkbuddies
+                </div>
+                {alongs.map(([id, with_]) => (
+                  <div key={id}>
+                    Trinkt <span className="font-semibold text-kc-cream">{nameOf(game, id)}</span>, trinken mit:{' '}
+                    <span className="font-semibold text-kc-cream">{with_.map((w) => nameOf(game, w)).join(', ')}</span>
+                  </div>
+                ))}
+                {newBuddy && (
+                  <div>
+                    Ab jetzt: trinkt <span className="font-semibold text-kc-cream">{drawer}</span>, trinkt{' '}
+                    <span className="font-semibold text-kc-cream">{nameOf(game, newBuddy)}</span> mit.
+                  </div>
+                )}
               </div>
             )}
             {tool?.kind === 'glass' && (

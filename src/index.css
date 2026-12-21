@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* King's Cup: flaches Querformat (Handy quer) */
+@custom-variant kc-short (@media (orientation: landscape) and (max-height: 560px));
+
 @theme {
   --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
   /* Wie im Portfolio: schmale Display-Schrift für Großes, Mono für Labels */

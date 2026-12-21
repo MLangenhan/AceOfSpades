@@ -29,7 +29,8 @@ import { EndScreen } from './EndScreen';
 import { type Flying, Ring } from './Ring';
 import { RulesSheet } from './RulesSheet';
 import { Sheet } from './Sheet';
-import { Brand, CardView, Chip } from './ui';
+import { RulesStrip, SeatBar } from './TableBar';
+import { Brand } from './ui';
 
 /** Ändert den Spielstand; liefert den neuen Stand oder null (Fehler wurde schon gemeldet) */
 export type Apply = (fn: (g: KcGame) => KcGame) => Promise<KcGame | null> | KcGame | null;
@@ -113,13 +114,12 @@ export function Board({ game, apply, camStrip, headerExtra, tileFor, canManage =
 
   const c = counts(game);
   const aceCards = game.drawn.filter((d) => d.card.kind === 'std' && d.card.rank === 'A').map((d) => d.card);
-  const newestRule = c.activeRules[c.activeRules.length - 1];
   const open = game.current !== null && !flying ? game.drawn[game.drawn.length - 1] : null;
   const me = currentPlayer(game);
 
   return (
     <div className="kc-bg-game kc-screen flex h-full justify-center overflow-hidden text-kc-cream">
-      <div className="flex h-full w-full max-w-[480px] flex-col">
+      <div className="flex h-full w-full max-w-[480px] flex-col kc-short:max-w-[900px]">
         <header className="flex h-11 shrink-0 items-center justify-between gap-2">
           <Brand />
           <div className="flex items-center gap-2">
@@ -135,43 +135,35 @@ export function Board({ game, apply, camStrip, headerExtra, tileFor, canManage =
 
         {camStrip}
 
-        <div className="mt-2 flex shrink-0 items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="kc-label text-kc-gold">Am Zug</div>
-            <div className="truncate font-display leading-[0.95] font-black uppercase" style={{ fontSize: camStrip ? 'clamp(32px, 11vw, 46px)' : 'clamp(38px, 13vw, 52px)' }}>
-              {me.name}
-            </div>
-            <div className="truncate text-[13px] text-kc-muted">danach {nextPlayer(game).name}</div>
+        {/* Hochformat: untereinander. Flaches Querformat: Ring links, alles andere rechts */}
+        <div className="flex min-h-0 flex-1 flex-col kc-short:flex-row kc-short:gap-6">
+          <div className="relative order-2 min-h-0 flex-1 py-1 kc-short:order-1">
+            <Ring size={game.ring.length} drawn={drawnSet} glass={glassLevel(game)} kings={c.kings} onDraw={(s) => void doDraw(s)} disabled={!!flying || game.current !== null} flying={flying} />
           </div>
-          <AceCountdown aces={aceCards} />
-        </div>
-
-        <div className="relative min-h-0 flex-1 py-1">
-          <Ring size={game.ring.length} drawn={drawnSet} glass={glassLevel(game)} kings={c.kings} onDraw={(s) => void doDraw(s)} disabled={!!flying || game.current !== null} flying={flying} />
-        </div>
-
-        <div className="flex shrink-0 flex-wrap justify-center gap-2">
-          <Chip n={c.activeRules.length} label={c.activeRules.length === 1 ? 'Regel' : 'Regeln'} onClick={() => setSheet('rules')} />
-          <Chip n={game.buddies.length} label={game.buddies.length === 1 ? 'Trinkbuddy' : 'Trinkbuddies'} onClick={() => setSheet('rules')} />
-          <Chip n={c.left} label="übrig" />
-        </div>
-
-        {newestRule && (
-          <button type="button" onClick={() => setSheet('rules')} className="kc-panel mt-2 flex shrink-0 items-center gap-3 px-3 py-2 text-left">
-            <CardView card={aceCards[newestRule.ace - 1]} width={24} />
-            <div className="min-w-0">
-              <div className="kc-label text-[10px] text-kc-gold">Aktive Regel · Ass {newestRule.ace}</div>
-              <div className="truncate text-[14px] text-kc-cream">{newestRule.text}</div>
+          <div className="contents kc-short:order-2 kc-short:flex kc-short:min-w-0 kc-short:flex-1 kc-short:flex-col kc-short:justify-between kc-short:py-1">
+            <div className="order-1 mt-2 flex shrink-0 items-start justify-between gap-3 kc-short:mt-0">
+              <div className="min-w-0">
+                <div className="kc-label text-kc-gold">Am Zug</div>
+                <div className="truncate font-display leading-[0.95] font-black uppercase" style={{ fontSize: camStrip ? 'clamp(32px, 11vw, 46px)' : 'clamp(38px, 13vw, 52px)' }}>
+                  {me.name}
+                </div>
+                <div className="truncate text-[13px] text-kc-muted">danach {nextPlayer(game).name}</div>
+              </div>
+              <AceCountdown aces={aceCards} />
             </div>
-            {c.activeRules.length > 1 && <span className="ml-auto shrink-0 text-[12px] text-kc-muted">+{c.activeRules.length - 1}</span>}
-          </button>
-        )}
-
-        <div className="shrink-0 pt-2">
-          <p className="mb-2 text-center text-[13px] text-kc-muted">Tippe eine Karte im Ring – oder lass das Handy wählen</p>
-          <button type="button" className="kc-btn-primary" onClick={() => void doDraw(null)} disabled={!!flying || game.current !== null || c.left === 0}>
-            Karte ziehen
-          </button>
+            <div className="order-3 min-w-0 shrink-0">
+              <SeatBar game={game} />
+            </div>
+            <div className="order-4 mt-1.5 min-w-0 shrink-0">
+              <RulesStrip game={game} onOpen={() => setSheet('rules')} />
+            </div>
+            <div className="order-5 shrink-0 pt-2.5">
+              <button type="button" className="kc-btn-primary" onClick={() => void doDraw(null)} disabled={!!flying || game.current !== null || c.left === 0}>
+                Karte ziehen
+                <span className="ml-2 text-[13px] font-semibold tracking-normal normal-case opacity-60">{c.left} übrig</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -185,6 +177,7 @@ export function Board({ game, apply, camStrip, headerExtra, tileFor, canManage =
           onDone={(ruleText) => void apply((g) => finish(g, { picked: g.cardUi?.picked as string[] | undefined, ruleText: ruleText ?? (g.cardUi?.rule as string | undefined) }))}
           onUndo={() => void apply(undo)}
           drawerTile={tileFor?.(open.by)}
+          onRules={() => setSheet('rules')}
         />
       )}
 

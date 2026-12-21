@@ -1,6 +1,7 @@
 import { allRules, buddyChains, type KcGame, nameOf } from '../engine';
 import { referenceList } from '../rules';
 import { Sheet } from './Sheet';
+import { BuddyNet } from './TableBar';
 import { CardView } from './ui';
 
 export function BuddyChains({ game }: { game: KcGame }) {
@@ -50,6 +51,11 @@ export function RulesSheet({ game, open, onClose }: { game: KcGame; open: boolea
       </section>
       <section className="mt-6">
         <h3 className="kc-label mb-2 text-kc-gold">Trinkbuddies</h3>
+        {game.buddies.length > 0 && (
+          <div className="mb-3">
+            <BuddyNet game={game} />
+          </div>
+        )}
         <BuddyChains game={game} />
       </section>
       <section className="mt-6">
