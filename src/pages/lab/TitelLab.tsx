@@ -16,6 +16,7 @@ export const PANEL: Record<Mode['key'], { bg: string; fg: string; accent: string
   blackjack: { bg: INK, fg: PAPER, accent: RED },
   poker: { bg: MUSTARD, fg: INK, accent: RED },
   quizpoker: { bg: PAPER, fg: INK, accent: RED },
+  kingscup: { bg: '#0e1733', fg: PAPER, accent: MUSTARD },
 };
 
 export function Motif({ k, on, c }: { k: Mode['key']; on: boolean; c: { bg: string; fg: string; accent: string } }) {
@@ -48,6 +49,28 @@ export function Motif({ k, on, c }: { k: Mode['key']; on: boolean; c: { bg: stri
             <ellipse cx="100" cy="250" rx="40" ry="12" fill="none" stroke={c.fg} strokeWidth="5" strokeDasharray="10 12" />
           </g>
         ))}
+      </g>
+    );
+  }
+  if (k === 'kingscup') {
+    // Kleiner Kartenring um ein Glas: bei Hover dreht sich der Ring und das Glas füllt sich
+    return (
+      <g filter="url(#cut)">
+        <g style={{ transform: `rotate(${on ? 72 : 0}deg)`, transformOrigin: '100px 165px', transition: 'transform 1.2s cubic-bezier(.2,.9,.2,1)' }}>
+          {Array.from({ length: 10 }, (_, i) => {
+            const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+            const x = 100 + Math.cos(a) * 68;
+            const y = 165 + Math.sin(a) * 68;
+            return <rect key={i} x={x - 9} y={y - 13} width="18" height="26" rx="2" fill={i % 3 === 0 ? c.accent : c.fg} transform={`rotate(${(a * 180) / Math.PI + 90} ${x} ${y})`} />;
+          })}
+        </g>
+        <clipPath id="kc-motif-glass">
+          <path d="M76 128L124 128L118 196Q117 202 111 202L89 202Q83 202 82 196Z" />
+        </clipPath>
+        <g clipPath="url(#kc-motif-glass)">
+          <rect x="70" width="60" height="80" y="122" fill={c.accent} style={{ transform: `translateY(${on ? 12 : 62}px)`, transition: 'transform 0.9s cubic-bezier(.3,.8,.3,1)' }} />
+        </g>
+        <path d="M76 128L124 128L118 196Q117 202 111 202L89 202Q83 202 82 196Z" fill="none" stroke={c.fg} strokeWidth="5" strokeLinejoin="round" />
       </g>
     );
   }

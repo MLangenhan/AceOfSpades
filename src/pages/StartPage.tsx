@@ -17,12 +17,15 @@ import { FilmGrain } from './lab/FakeFilm';
 // Alles prozedural – keine Bilder, keine Videos.
 
 // Feldgrenzen in %: das erste Feld ist etwas breiter, weil es unten am stärksten angeschnitten wird
-const B = [0, 27, 52, 76, 100];
+const B = MODES.length === 5 ? [0, 23, 43, 62, 81, 100] : Array.from({ length: MODES.length + 1 }, (_, i) => (i * 100) / MODES.length);
+const LAST = MODES.length - 1;
+/** Mitte des ersten Feldes (links angeschnitten) */
+const FIRST_MID = B[1] / 2;
 const S = 4; // Schräge der Felder in %
 
 /** Mitte eines Feldes oben/unten (0..1), Feld 0 ist links angeschnitten */
 function panelAxis(i: number) {
-  const mid = i === 0 ? 13.5 : (B[i] + B[i + 1]) / 2;
+  const mid = i === 0 ? FIRST_MID : (B[i] + B[i + 1]) / 2;
   return { top: (mid + S) / 100, bot: (mid - S) / 100 };
 }
 
@@ -432,11 +435,12 @@ export function StartPage() {
           {MODES.map((m, i) => {
             const c = PANEL[m.key];
             const l0 = i === 0 ? -10 : B[i];
-            const r0 = i === 3 ? 110 : B[i + 1];
+            const r0 = i === LAST ? 110 : B[i + 1];
             const on = lit === i;
             const dim = lit !== null && !on;
             const open = opening === i;
-            const mid = i === 0 ? 14 : (B[i] + B[i + 1]) / 2;
+            // Das letzte Feld ist rechts angeschnitten: Motiv etwas nach innen
+            const mid = i === 0 ? FIRST_MID + 0.5 : (B[i] + B[i + 1]) / 2 - (i === LAST ? 1.5 : 0);
             return (
               <button
                 key={m.key}
@@ -496,7 +500,7 @@ export function StartPage() {
                   style={{
                     ...(portrait
                       ? { left: '66%', top: `${mid - 1}%`, transform: 'translate(-50%, -50%)' }
-                      : { left: `${i === 0 ? 13.5 : mid - 3}%`, transform: 'translateX(-50%)' }),
+                      : { left: `${i === 0 ? FIRST_MID : mid - 3}%`, transform: 'translateX(-50%)' }),
                     color: c.fg,
                     opacity: open ? 0 : 1,
                     transition: 'opacity .35s',

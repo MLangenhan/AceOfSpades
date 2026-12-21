@@ -13,7 +13,7 @@ export function OrbitLab() {
   const [active, setActive] = useState(0);
   const target = useRef(0);
   const navigate = useNavigate();
-  const mode = MODES[((active % 4) + 4) % 4];
+  const mode = MODES[((active % MODES.length) + MODES.length) % MODES.length];
 
   useEffect(() => {
     const el = host.current!;

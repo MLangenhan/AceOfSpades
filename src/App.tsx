@@ -40,6 +40,9 @@ import { QuizPokerTablePage } from './pages/QuizPokerTablePage';
 import { AchievementsPage } from './pages/AchievementsPage';
 import { ProfileDialogHost } from './lib/profileDialog';
 import { TablePage } from './pages/TablePage';
+import { KingsCupDeck } from './kingscup/pages/KingsCupDeck';
+import { KingsCupGame } from './kingscup/pages/KingsCupGame';
+import { KingsCupLobby } from './kingscup/pages/KingsCupLobby';
 
 function GamepadSupport() {
   useGamepad();
@@ -184,6 +187,10 @@ export function App() {
                   </RequireAuth>
                 }
               />
+              {/* King's Cup: komplett im Browser, ohne Anmeldung */}
+              <Route path="/kingscup" element={<KingsCupLobby />} />
+              <Route path="/kingscup/spiel" element={<KingsCupGame />} />
+              <Route path="/kingscup/deck" element={<KingsCupDeck />} />
               {/* Entwürfe für die neue Kartenspiel-Startseite */}
               <Route path="/lab" element={<LabIndex />} />
               <Route path="/lab/orbit" element={<OrbitLab />} />

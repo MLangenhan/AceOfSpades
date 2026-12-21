@@ -12,6 +12,7 @@ const LOOK: Record<Key, { bg: [string, string]; light: string; motif: 'cards' | 
   blackjack: { bg: ['#3a0d12', '#080304'], light: 'rgba(255,190,140,', motif: 'chips' },
   poker: { bg: ['#0c1a2a', '#030508'], light: 'rgba(190,215,255,', motif: 'fan' },
   quizpoker: { bg: ['#24123a', '#06030a'], light: 'rgba(225,200,255,', motif: 'quiz' },
+  kingscup: { bg: ['#0e1733', '#03050c'], light: 'rgba(243,226,179,', motif: 'cards' },
 };
 
 interface Item {

@@ -1,7 +1,7 @@
 // Entwürfe für die neue Kartenspiel-Startseite: die Modi und ihre Kartenmotive (auf Canvas gemalt)
 
 export interface Mode {
-  key: 'doppelkopf' | 'blackjack' | 'poker' | 'quizpoker';
+  key: 'doppelkopf' | 'blackjack' | 'poker' | 'quizpoker' | 'kingscup';
   title: string;
   tagline: string;
   players: string;
@@ -16,6 +16,7 @@ export const MODES: Mode[] = [
   { key: 'blackjack', title: 'Blackjack', tagline: 'Zieh bis 21 – aber keinen Punkt drüber.', players: '1–6 Spieler', live: true, color: '#e2534a', glyph: '21' },
   { key: 'poker', title: 'Poker', tagline: "Texas Hold'em. Bluff, Nerven, All-in.", players: '2–8 Spieler', live: true, color: '#7dd3fc', glyph: '♠' },
   { key: 'quizpoker', title: 'Quiz-Poker', tagline: 'Schätzfragen, Hinweise, Einsätze. Wissen ist Blatt.', players: '2–8 Spieler', live: true, color: '#c084fc', glyph: '?' },
+  { key: 'kingscup', title: "King's Cup", tagline: 'Ring ums Glas. Zieh, trink, stell Regeln auf.', players: '2–16 Spieler', live: true, color: '#e2c275', glyph: 'K' },
 ];
 
 export const BRAND = 'Ace of Spades';
@@ -147,6 +148,7 @@ export const JEWEL: Record<Mode['key'], string> = {
   blackjack: '#b8324a', // Rubin
   poker: '#4f7ec4', // Saphir
   quizpoker: '#9a6bc8', // Amethyst
+  kingscup: '#c9a24a', // Altgold
 };
 
 function goldGradient(g: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number) {

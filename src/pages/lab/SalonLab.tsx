@@ -19,7 +19,7 @@ export function SalonLab() {
   const [active, setActive] = useState(0);
   const target = useRef(0);
   const navigate = useNavigate();
-  const mode = MODES[((active % 4) + 4) % 4];
+  const mode = MODES[((active % MODES.length) + MODES.length) % MODES.length];
   const jewel = JEWEL[mode.key];
 
   useEffect(() => {
@@ -355,7 +355,7 @@ export function SalonLab() {
         </span>
         <nav className="tag hidden gap-8 text-[10px] tracking-[0.3em] text-[#e3c27a]/70 sm:flex">
           {MODES.map((m, i) => (
-            <button key={m.key} onClick={() => go(i - (((active % 4) + 4) % 4))} className={m.key === mode.key ? 'text-[#f3dfa2]' : 'hover:text-[#f3dfa2]'}>
+            <button key={m.key} onClick={() => go(i - (((active % MODES.length) + MODES.length) % MODES.length))} className={m.key === mode.key ? 'text-[#f3dfa2]' : 'hover:text-[#f3dfa2]'}>
               {m.title.toUpperCase()}
             </button>
           ))}

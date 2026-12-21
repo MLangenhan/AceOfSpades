@@ -13,6 +13,7 @@ const FANS: Record<Mode['key'], (Card | 'mode')[]> = {
   blackjack: ['H-A-0', 'S-K-0', 'mode'],
   poker: ['H-10-0', 'H-J-0', 'H-Q-0', 'H-K-0', 'H-A-0'],
   quizpoker: ['mode', 'mode', 'mode'],
+  kingscup: ['S-K-0', 'H-K-0', 'mode'],
 };
 // Stationen: unten, links, oben, rechts
 const SPOTS = [

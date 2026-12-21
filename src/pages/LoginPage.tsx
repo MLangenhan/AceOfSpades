@@ -108,18 +108,19 @@ export function LoginPage() {
 
   return (
     <div className="relative isolate flex min-h-full flex-col overflow-hidden lg:flex-row [&_.input]:border-white/10 [&_.input]:bg-black/40" style={{ background: '#0c0907' }}>
-      {/* Links: die vier Spielfarben als Streifen, darauf das Pik-Ass im Licht */}
+      {/* Links: die Spielfarben als Streifen, darauf das Pik-Ass im Licht */}
       <div className="relative h-[38vh] shrink-0 overflow-hidden lg:h-auto lg:w-[46%]">
         {MODES.map((m, i) => {
           const c = PANEL[m.key];
-          const l = i * 27 - 8;
+          const step = 108 / MODES.length;
+          const l = i * step - 8;
           return (
             <div
               key={m.key}
               className="absolute inset-0"
               style={{
                 background: c.bg,
-                clipPath: `polygon(${l + 10}% 0, ${l + 37}% 0, ${l + 27}% 100%, ${l}% 100%)`,
+                clipPath: `polygon(${l + 10}% 0, ${l + step + 10}% 0, ${l + step}% 100%, ${l}% 100%)`,
               }}
             />
           );
@@ -169,7 +170,11 @@ export function LoginPage() {
           >
             Ein Konto für alle Spiele
             <br />
-            {MODES.map((m) => m.title).join(' · ')}
+            {MODES.filter((m) => m.key !== 'kingscup')
+              .map((m) => m.title)
+              .join(' · ')}
+            <br />
+            King's Cup geht ohne Konto
           </motion.p>
 
           <motion.form
