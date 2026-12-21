@@ -80,7 +80,11 @@ export interface KcGame {
   customs: Omit<CustomCard, 'count'>[];
   /** Stand vor dem letzten Zug (ein Schritt Rückgängig) */
   prev?: Omit<KcGame, 'prev'> | null;
+  /** Zustand der Werkzeuge in der offenen Karte (gewählte Personen, Trivia, Vorschläge …), damit alle Handys dasselbe sehen */
+  cardUi?: CardUi | null;
 }
+
+export type CardUi = Record<string, unknown>;
 
 export const DEFAULT_DECK: DeckConfig = { disabledRanks: [], extras: {}, custom: [] };
 
@@ -160,6 +164,7 @@ export function createGame(setup: KcSetup, deck: DeckConfig, rng: Rng): KcGame {
     drawn: [],
     turn: 0,
     current: null,
+    cardUi: null,
     buddies: [],
     usedContent: {},
     over: false,
@@ -198,6 +203,7 @@ export function draw(game: KcGame, slot: number): KcGame {
   return {
     ...game,
     prev: snapshot(game),
+    cardUi: {},
     current: slot,
     drawn: [...game.drawn, { slot, card: game.ring[slot], by: currentPlayer(game).id }],
   };
@@ -236,7 +242,19 @@ export function finish(game: KcGame, input: FinishInput = {}): KcGame {
     if (!buddies.some(([a, b]) => a === pair[0] && b === pair[1])) buddies = [...buddies, pair];
   }
   const over = isAce && aceNo >= ACES_TO_END;
-  return { ...game, drawn, buddies, current: null, over, turn: over ? game.turn : nextIndex(game) };
+  return { ...game, drawn, buddies, current: null, cardUi: null, over, turn: over ? game.turn : nextIndex(game) };
+}
+
+/** Werkzeug-Zustand der offenen Karte ändern (ohne offene Karte: unverändert) */
+export function patchCardUi(game: KcGame, patch: CardUi): KcGame {
+  if (game.current === null) return game;
+  return { ...game, cardUi: { ...(game.cardUi ?? {}), ...patch } };
+}
+
+/** Nächsten Vorschlag ziehen und als Werkzeug-Zustand ablegen */
+export function suggestInto(game: KcGame, key: string, type: string, length: number, rng: Rng): KcGame {
+  const [g, idx] = nextSuggestion(game, type, length, rng);
+  return patchCardUi(g, { [key]: idx });
 }
 
 /** Letzten Zug komplett rückgängig machen (ein Schritt) */
@@ -420,5 +438,5 @@ export function parseGame(raw: unknown): KcGame | null {
   if (g.players.length < MIN_PLAYERS || typeof g.turn !== 'number' || g.turn < 0 || g.turn >= g.players.length) return null;
   if (g.current !== null && (typeof g.current !== 'number' || !isDrawn(g, g.current))) return null;
   if (g.aceMode !== 'end' && g.aceMode !== 'next') return null;
-  return { ...g, usedContent: g.usedContent ?? {}, customs: g.customs ?? [], prev: g.prev ?? null };
+  return { ...g, usedContent: g.usedContent ?? {}, customs: g.customs ?? [], prev: g.prev ?? null, cardUi: g.current === null ? null : (g.cardUi ?? {}) };
 }

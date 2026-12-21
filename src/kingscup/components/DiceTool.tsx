@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useUiValue } from './cardUi';
 import { Die } from './ui';
 
 type Roll = [number, number];
@@ -6,7 +6,7 @@ const roll = (): Roll => [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math
 
 /** Duell: zwei Würfel je Person, höhere Augensumme gewinnt, Gleichstand heißt nochmal */
 export function DiceTool({ me, other }: { me: string; other: string | null }) {
-  const [rolls, setRolls] = useState<{ a: Roll; b: Roll } | null>(null);
+  const [rolls, setRolls] = useUiValue<{ a: Roll; b: Roll } | null>('dice', null);
   const sum = (r: Roll) => r[0] + r[1];
   const result = !rolls || !other ? null : sum(rolls.a) === sum(rolls.b) ? 'Gleichstand – nochmal würfeln!' : `${sum(rolls.a) < sum(rolls.b) ? me : other} trinkt!`;
   return (

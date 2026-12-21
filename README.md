@@ -56,6 +56,8 @@ Läuft komplett im Browser: ohne Anmeldung, ohne Server, nach dem ersten Laden a
 - **Sonst:** Letzte Karte zurücklegen, „Umdrehen“ für die andere Tischseite, Spieler während des Spiels ändern, Spielstand übersteht Neuladen. Am Ende gibt es Titel des Abends.
 - **Als App:** Auf dem Handy über Teilen → **Zum Home-Bildschirm**. Dann startet King's Cup im Vollbild, der Bildschirm bleibt während des Spiels an.
 
+- **Online-Runde:** In der Lobby **Runde eröffnen** (Anmeldung nötig) gibt einen Code bzw. Link `#/kc/CODE`. Alle am Tisch sehen den Ring, die gezogene Karte und die Werkzeuge (Würfel, Trivia, Vorschläge …) live auf dem eigenen Handy, mit Kameras wie bei den anderen Spielen. Ziehen kann jedes Handy, so geht es auch für Leute ohne Handy: sie kommen als Gast in die Sitzreihenfolge. Der Stand liegt als JSON in `kc_sessions` und wird über `kc_save` mit Versionsnummer geschrieben (`src/kingscup/online.ts`).
+
 Regeln und Texte liegen zentral in `src/kingscup/rules.ts`, die Spiel-Logik in `src/kingscup/engine.ts` (Tests in `tests/kingscup*.test.ts`).
 
 ## Einrichtung (einmalig)

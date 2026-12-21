@@ -1,11 +1,12 @@
 import { motion, useReducedMotion } from 'motion/react';
 import { RotateCw, Undo2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { cardInfo, type FinishInput, type KcDraw, type KcGame, nameOf, nextPlayer } from '../engine';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { cardInfo, type KcDraw, type KcGame, nameOf, nextPlayer, patchCardUi } from '../engine';
+import { CardUiProvider, useUiValue } from './cardUi';
 import { DiceTool } from './DiceTool';
 import { Glass } from './Glass';
 import { PlayerPicker } from './PlayerPicker';
-import { PromptTool, SongTool, type Suggest, TruthTool } from './PromptTool';
+import { PromptTool, SongTool, TruthTool } from './PromptTool';
 import { TriviaTool } from './TriviaTool';
 import { CardView } from './ui';
 
@@ -19,26 +20,54 @@ function useViewportHeight() {
   return h;
 }
 
-/** Overlay der gezogenen Karte: Karte, Aufgabe, Werkzeug, „Erledigt“ */
-export function CardReveal({
-  game,
-  draw,
-  onDone,
-  onUndo,
-  suggest,
-}: {
+export interface CardRevealProps {
   game: KcGame;
   draw: KcDraw;
-  onDone: (input: FinishInput) => void;
+  /** Karte abschließen; ruleText ist der Text aus dem Feld auf diesem Handy */
+  onDone: (ruleText: string | undefined) => void;
   onUndo: () => void;
-  suggest: Suggest;
-}) {
+  /** Spielstand ändern (Werkzeuge) */
+  update: (fn: (g: KcGame) => KcGame) => void;
+  /** Dieses Handy hat gezogen (legt die ersten Vorschläge fest) */
+  actor: boolean;
+  /** Kamera der ziehenden Person (online) */
+  drawerTile?: ReactNode;
+}
+
+/** Overlay der gezogenen Karte: Karte, Aufgabe, Werkzeug, „Erledigt“ */
+export function CardReveal(props: CardRevealProps) {
+  return (
+    <CardUiProvider value={{ ui: props.game.cardUi ?? {}, update: props.update, actor: props.actor }}>
+      <Reveal {...props} />
+    </CardUiProvider>
+  );
+}
+
+function Reveal({ game, draw, onDone, onUndo, update, drawerTile }: CardRevealProps) {
   const info = cardInfo(game, draw);
   const tool = info.tool;
   const reduce = useReducedMotion();
   const [flipped, setFlipped] = useState(false);
-  const [picked, setPicked] = useState<string[]>([]);
-  const [rule, setRule] = useState('');
+  const [picked, setPicked] = useUiValue<string[]>('picked', []);
+  // Regeltext: lokal tippen, gebündelt teilen (sonst ginge jeder Tastendruck an den Server)
+  const shared = (game.cardUi?.rule as string | undefined) ?? '';
+  const [rule, setRuleLocal] = useState(shared);
+  const dirty = useRef(false);
+  useEffect(() => {
+    if (!dirty.current) setRuleLocal(shared);
+  }, [shared]);
+  useEffect(() => {
+    if (!dirty.current) return;
+    const t = window.setTimeout(() => {
+      dirty.current = false;
+      update((g) => patchCardUi(g, { rule }));
+    }, 600);
+    return () => window.clearTimeout(t);
+  }, [rule]); // eslint-disable-line react-hooks/exhaustive-deps
+  const setRule = (v: string) => {
+    dirty.current = true;
+    setRuleLocal(v);
+  };
   const vh = useViewportHeight();
   const heavy = tool && (tool.kind === 'trivia' || tool.kind === 'truth' || tool.kind === 'duel' || tool.kind === 'song');
   // Karte auf kleinen Bildschirmen kleiner, damit Text und Werkzeug Platz haben
@@ -69,7 +98,10 @@ export function CardReveal({
     >
       <div className="kc-screen flex h-full w-full max-w-[480px] flex-col transition-transform duration-500" style={{ transform: flipped ? 'rotate(180deg)' : undefined }}>
         <div className="flex h-11 shrink-0 items-center justify-between">
-          <div className="kc-label truncate text-kc-gold">{drawer} zieht</div>
+          <div className="flex min-w-0 items-center gap-2.5">
+            {drawerTile}
+            <div className="kc-label truncate text-kc-gold">{drawer} zieht</div>
+          </div>
           <button type="button" onClick={() => setFlipped((f) => !f)} className="inline-flex h-11 items-center gap-1.5 rounded-xl px-2 text-[13px] font-medium text-kc-muted hover:text-kc-cream" aria-pressed={flipped}>
             <RotateCw size={15} aria-hidden /> Umdrehen
           </button>
@@ -123,11 +155,11 @@ export function CardReveal({
             {tool?.kind === 'song' && (
               <>
                 <PlayerPicker players={game.players} exclude={draw.by} max={1} value={picked} onChange={setPicked} label="Wer singt weiter?" />
-                <SongTool suggest={suggest} />
+                <SongTool />
               </>
             )}
-            {tool?.kind === 'prompt' && <PromptTool content={tool.content} suggest={suggest} />}
-            {tool?.kind === 'trivia' && <TriviaTool players={game.players} start={Math.max(0, drawerIdx)} suggest={suggest} />}
+            {tool?.kind === 'prompt' && <PromptTool content={tool.content} />}
+            {tool?.kind === 'trivia' && <TriviaTool players={game.players} start={Math.max(0, drawerIdx)} />}
             {tool?.kind === 'duel' && (
               <>
                 <PlayerPicker players={game.players} exclude={draw.by} max={1} value={picked} onChange={setPicked} label="Gegen wen?" />
@@ -137,7 +169,7 @@ export function CardReveal({
             {tool?.kind === 'truth' && (
               <>
                 <PlayerPicker players={game.players} exclude={draw.by} max={1} value={picked} onChange={setPicked} label="Wen fragst du?" />
-                <TruthTool suggest={suggest} />
+                <TruthTool />
               </>
             )}
             {tool?.kind === 'left' && (
@@ -153,7 +185,7 @@ export function CardReveal({
           </div>
         </div>
         <div className="shrink-0 pt-2">
-          <button type="button" onClick={() => onDone({ picked, ruleText: rule })} className="kc-btn-primary">
+          <button type="button" onClick={() => onDone(tool?.kind === 'rule' ? rule : undefined)} className="kc-btn-primary">
             <span className="truncate">{isEnd ? 'Zum Ergebnis' : `Erledigt · weiter an ${nextName}`}</span>
           </button>
           <button type="button" onClick={onUndo} className="mx-auto mt-1 flex h-11 items-center gap-1.5 px-3 text-[13px] text-kc-muted hover:text-kc-cream">

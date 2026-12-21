@@ -43,6 +43,7 @@ import { TablePage } from './pages/TablePage';
 import { KingsCupDeck } from './kingscup/pages/KingsCupDeck';
 import { KingsCupGame } from './kingscup/pages/KingsCupGame';
 import { KingsCupLobby } from './kingscup/pages/KingsCupLobby';
+import { KingsCupTable } from './kingscup/pages/KingsCupTable';
 
 function GamepadSupport() {
   useGamepad();
@@ -191,6 +192,14 @@ export function App() {
               <Route path="/kingscup" element={<KingsCupLobby />} />
               <Route path="/kingscup/spiel" element={<KingsCupGame />} />
               <Route path="/kingscup/deck" element={<KingsCupDeck />} />
+              <Route
+                path="/kc/:code"
+                element={
+                  <RequireAuth>
+                    <KingsCupTable />
+                  </RequireAuth>
+                }
+              />
               {/* Entwürfe für die neue Kartenspiel-Startseite */}
               <Route path="/lab" element={<LabIndex />} />
               <Route path="/lab/orbit" element={<OrbitLab />} />

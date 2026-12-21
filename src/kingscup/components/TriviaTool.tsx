@@ -1,41 +1,57 @@
 import { Check, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { TRIVIA } from '../content/trivia';
-import type { KcPlayer } from '../engine';
-import type { Suggest } from './PromptTool';
+import { type KcGame, type KcPlayer, nextSuggestion, patchCardUi } from '../engine';
+import { useCardUi } from './cardUi';
+
+interface TriviaUi {
+  step: number;
+  q: number;
+  shown: boolean;
+  res: Record<string, 'ok' | 'drink'>;
+}
+
+const newQuestion = (g: KcGame, base: Omit<TriviaUi, 'q' | 'shown'>): KcGame => {
+  const [n, q] = nextSuggestion(g, 'trivia', TRIVIA.length, Math.random);
+  return patchCardUi(n, { trivia: { ...base, q, shown: false } });
+};
 
 /** Trivia: jede Person bekommt reihum eine Frage, beginnend bei der ziehenden, einmal herum */
-export function TriviaTool({ players, start, suggest }: { players: KcPlayer[]; start: number; suggest: Suggest }) {
+export function TriviaTool({ players, start }: { players: KcPlayer[]; start: number }) {
+  const { ui, update, actor } = useCardUi();
   const order = players.map((_, i) => players[(start + i) % players.length]);
-  const [step, setStep] = useState(0);
-  const [q, setQ] = useState<number | null>(null);
-  const [shown, setShown] = useState(false);
-  const [res, setRes] = useState<Record<string, 'ok' | 'drink'>>({});
+  const t = ui.trivia as TriviaUi | undefined;
+  const missing = !t;
   useEffect(() => {
-    if (step < order.length) {
-      setQ(suggest('trivia', TRIVIA.length));
-      setShown(false);
-    }
-  }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (actor && missing) update((g) => (g.cardUi?.trivia ? g : newQuestion(g, { step: 0, res: {} })));
+  }, [actor, missing]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const answer = (r: 'ok' | 'drink') => {
-    setRes((m) => ({ ...m, [order[step].id]: r }));
-    setStep((s) => s + 1);
-  };
+  const answer = (r: 'ok' | 'drink') =>
+    update((g) => {
+      const cur = g.cardUi?.trivia as TriviaUi | undefined;
+      if (!cur || cur.step >= order.length) return g;
+      const res = { ...cur.res, [order[cur.step].id]: r };
+      const step = cur.step + 1;
+      return step < order.length ? newQuestion(g, { step, res }) : patchCardUi(g, { trivia: { ...cur, step, res } });
+    });
+  const show = () => update((g) => patchCardUi(g, { trivia: { ...(g.cardUi?.trivia as TriviaUi), shown: true } }));
+
+  const step = t?.step ?? 0;
+  const res = t?.res ?? {};
   const doneAll = step >= order.length;
   const drinkers = order.filter((p) => res[p.id] === 'drink').map((p) => p.name);
 
   return (
     <div className="space-y-3">
-      {!doneAll && q !== null && (
+      {!doneAll && t && (
         <div className="kc-panel px-4 py-3">
           <div className="kc-label text-kc-gold">
             {order[step].name} · Frage {step + 1} von {order.length}
           </div>
-          <div className="mt-1.5 text-[19px] leading-snug font-semibold text-kc-cream">{TRIVIA[q].q}</div>
-          {shown ? (
+          <div className="mt-1.5 text-[19px] leading-snug font-semibold text-kc-cream">{TRIVIA[t.q].q}</div>
+          {t.shown ? (
             <>
-              <div className="mt-2 text-[16px] text-kc-gold-light">{TRIVIA[q].a}</div>
+              <div className="mt-2 text-[16px] text-kc-gold-light">{TRIVIA[t.q].a}</div>
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <button type="button" onClick={() => answer('ok')} className="kc-btn-secondary h-12">
                   <Check size={18} aria-hidden /> Richtig
@@ -46,11 +62,16 @@ export function TriviaTool({ players, start, suggest }: { players: KcPlayer[]; s
               </div>
             </>
           ) : (
-            <button type="button" onClick={() => setShown(true)} className="kc-btn-secondary mt-3 h-12">
+            <button type="button" onClick={show} className="kc-btn-secondary mt-3 h-12">
               Antwort zeigen
             </button>
           )}
         </div>
+      )}
+      {!t && !actor && (
+        <button type="button" onClick={() => update((g) => (g.cardUi?.trivia ? g : newQuestion(g, { step: 0, res: {} })))} className="kc-btn-secondary h-12">
+          Erste Frage zeigen
+        </button>
       )}
       {doneAll && <div className="kc-panel px-4 py-3 text-[16px] text-kc-cream">Alle sind durch.</div>}
       <div className="flex flex-wrap gap-1.5" aria-label="Fortschritt">

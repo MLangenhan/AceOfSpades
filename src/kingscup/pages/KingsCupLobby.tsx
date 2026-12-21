@@ -1,14 +1,16 @@
 import { Reorder, useDragControls } from 'motion/react';
-import { ArrowLeft, ChevronRight, GripVertical, Plus, Share, X } from 'lucide-react';
+import { ArrowLeft, ChevronRight, GripVertical, LogIn, Plus, Share, Wifi, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useBackToStart } from '../../components/KinoTransition';
+import { useAuth } from '../../lib/auth';
 import { sound } from '../../lib/sound';
 import { preloadKcCards } from '../cards';
 import { Brand, Crown, Segment } from '../components/ui';
 import { isPhone, isStandalone, useKcHead } from '../device';
 import { activeExtras, createGame, deckSize, type KcPlayer, normName, sameName } from '../engine';
 import { ACE_MODE_LABEL, type AceMode, MAX_PLAYERS, MIN_PLAYERS, NAME_MAX } from '../rules';
+import { kcApi } from '../online';
 import { hideHint, hintHidden, loadGame, newId, saveGame, useDeck, useSetup } from '../store';
 
 /** Kleiner Sitzplan: Initialen im Uhrzeigersinn um das Glas, die erste Person gold */
@@ -285,9 +287,68 @@ export function KingsCupLobby() {
               Ring auslegen
             </button>
           )}
+          <OnlineEntry />
           <p className="pt-1 text-center text-[12px] text-kc-dim">Ab 18. Wasser zählt auch.</p>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Online-Runde: Tisch mit Code eröffnen oder beitreten, alle sehen den Tisch auf dem eigenen Handy */
+function OnlineEntry() {
+  const { session } = useAuth();
+  const navigate = useNavigate();
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const needLogin = () => navigate('/login', { state: { from: '/kingscup' } });
+  const open = async () => {
+    if (!session) return needLogin();
+    setBusy(true);
+    try {
+      const t = await kcApi.createTable();
+      navigate(`/kc/${t.code}`);
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="kc-panel mt-6 space-y-3 px-4 py-4">
+      <div className="flex items-center gap-2">
+        <Wifi size={16} className="text-kc-gold" aria-hidden />
+        <span className="kc-label text-kc-gold">Online-Runde</span>
+      </div>
+      <p className="text-[13px] leading-snug text-kc-muted">Jede:r sieht den Tisch live auf dem eigenen Handy, mit Kamera. Braucht eine Anmeldung.</p>
+      <button type="button" className="kc-btn-secondary" onClick={() => void open()} disabled={busy}>
+        {session ? 'Runde eröffnen' : 'Anmelden und Runde eröffnen'}
+      </button>
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const c = code.trim().toUpperCase();
+          const fromLink = c.match(/\/KC\/([A-Z0-9]+)/)?.[1];
+          if (!c) return;
+          if (!session) return needLogin();
+          navigate(`/kc/${fromLink ?? c}`);
+        }}
+      >
+        <input
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          placeholder="Code oder Link"
+          aria-label="Code oder Link zum Beitreten"
+          autoCapitalize="characters"
+          className="h-12 min-w-0 flex-1 rounded-xl border border-kc-gold/25 bg-white/[0.04] px-3.5 font-mono text-[16px] tracking-widest text-kc-cream uppercase placeholder:font-sans placeholder:tracking-normal placeholder:normal-case placeholder:text-kc-dim focus:border-kc-gold focus:outline-none"
+        />
+        <button type="submit" className="kc-icon-btn size-12" aria-label="Beitreten">
+          <LogIn size={19} />
+        </button>
+      </form>
+      {err && <p className="text-[13px] text-kc-drink">{err}</p>}
     </div>
   );
 }

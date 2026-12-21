@@ -1,30 +1,19 @@
 import { RefreshCw } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { CATEGORIES } from '../content/categories';
 import { NEVER_HAVE_I_EVER } from '../content/neverHaveIEver';
 import { RHYMES } from '../content/rhymes';
 import { SONGS } from '../content/songs';
 import { DARE, TRUTH } from '../content/truthOrDare';
+import { type KcGame, nextSuggestion, patchCardUi } from '../engine';
+import { useCardUi, useInitSuggestion, useUiValue } from './cardUi';
 import { Segment } from './ui';
-
-/** Liefert den nächsten Vorschlag ohne Wiederholung im Spiel */
-export type Suggest = (type: string, length: number) => number;
 
 const PROMPTS = {
   never: { list: NEVER_HAVE_I_EVER, label: 'Vorschlag', again: 'Neuer Vorschlag' },
   rhymes: { list: RHYMES, label: 'Startwort', again: 'Neues Wort' },
   categories: { list: CATEGORIES, label: 'Kategorie', again: 'Neue Kategorie' },
 };
-
-/** Eine Vorschlagszahl, die beim Öffnen einmal gezogen wird */
-function useSuggestion(suggest: Suggest, type: string, length: number) {
-  const [idx, setIdx] = useState<number | null>(null);
-  useEffect(() => {
-    setIdx(suggest(type, length));
-    // nur beim Öffnen
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  return [idx, () => setIdx(suggest(type, length))] as const;
-}
 
 function AgainButton({ onClick, children }: { onClick: () => void; children: string }) {
   return (
@@ -35,22 +24,39 @@ function AgainButton({ onClick, children }: { onClick: () => void; children: str
   );
 }
 
-export function PromptTool({ content, suggest }: { content: keyof typeof PROMPTS; suggest: Suggest }) {
+export function PromptTool({ content }: { content: keyof typeof PROMPTS }) {
   const p = PROMPTS[content];
-  const [idx, next] = useSuggestion(suggest, content, p.list.length);
+  const [idx, next] = useInitSuggestion(content, content, p.list.length);
   return (
     <div className="kc-panel px-4 py-3">
       <div className="kc-label text-kc-muted">{p.label}</div>
-      <div className={`mt-1 text-kc-cream ${content === 'never' ? 'text-[17px] leading-snug' : 'font-display text-[30px] leading-none font-extrabold uppercase'}`}>{idx === null ? '…' : p.list[idx]}</div>
+      <div className={`mt-1 text-kc-cream ${content === 'never' ? 'text-[17px] leading-snug' : 'font-display text-[30px] leading-none font-extrabold uppercase'}`}>
+        {idx === undefined ? '…' : p.list[idx]}
+      </div>
       <AgainButton onClick={next}>{p.again}</AgainButton>
     </div>
   );
 }
 
-export function SongTool({ suggest }: { suggest: Suggest }) {
-  const [songs, setSongs] = useState<number[]>([]);
-  const fill = () => setSongs([0, 1, 2].map(() => suggest('songs', SONGS.length)));
-  useEffect(fill, []); // eslint-disable-line react-hooks/exhaustive-deps
+/** Drei Lieder ohne Wiederholung */
+const threeSongs = (g: KcGame): KcGame => {
+  let x = g;
+  const songs: number[] = [];
+  for (let i = 0; i < 3; i++) {
+    const [n, idx] = nextSuggestion(x, 'songs', SONGS.length, Math.random);
+    x = n;
+    songs.push(idx);
+  }
+  return patchCardUi(x, { songs });
+};
+
+export function SongTool() {
+  const { ui, update, actor } = useCardUi();
+  const songs = (ui.songs as number[] | undefined) ?? [];
+  const missing = ui.songs === undefined;
+  useEffect(() => {
+    if (actor && missing) update((g) => (g.cardUi?.songs !== undefined ? g : threeSongs(g)));
+  }, [actor, missing]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="kc-panel px-4 py-3">
       <div className="kc-label text-kc-muted">Lied-Vorschläge</div>
@@ -62,23 +68,22 @@ export function SongTool({ suggest }: { suggest: Suggest }) {
           </li>
         ))}
       </ul>
-      <AgainButton onClick={fill}>Andere Vorschläge</AgainButton>
+      <AgainButton onClick={() => update(threeSongs)}>Andere Vorschläge</AgainButton>
     </div>
   );
 }
 
-export function TruthTool({ suggest }: { suggest: Suggest }) {
-  const [mode, setMode] = useState<'truth' | 'dare'>('truth');
-  const [pick, setPick] = useState<{ truth: number | null; dare: number | null }>({ truth: null, dare: null });
+export function TruthTool() {
+  const [mode, setMode] = useUiValue<'truth' | 'dare'>('truthMode', 'truth');
+  const [truth, nextTruth] = useInitSuggestion('truth', 'truth', TRUTH.length);
+  const { ui, update } = useCardUi();
+  const dare = ui.dare as number | undefined;
+  const nextDare = () => update((g) => {
+    const [n, idx] = nextSuggestion(g, 'dare', DARE.length, Math.random);
+    return patchCardUi(n, { dare: idx, truthMode: 'dare' });
+  });
+  const idx = mode === 'truth' ? truth : dare;
   const list = mode === 'truth' ? TRUTH : DARE;
-  const next = (m = mode) => {
-    const idx = suggest(m, m === 'truth' ? TRUTH.length : DARE.length);
-    setPick((p) => ({ ...p, [m]: idx }));
-  };
-  useEffect(() => {
-    if (pick[mode] === null) next(mode);
-  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
-  const idx = pick[mode];
   return (
     <div className="kc-panel space-y-2 px-4 py-3">
       <Segment
@@ -88,10 +93,10 @@ export function TruthTool({ suggest }: { suggest: Suggest }) {
           { value: 'truth', label: 'Wahrheit' },
           { value: 'dare', label: 'Pflicht' },
         ]}
-        onChange={setMode}
+        onChange={(m) => (m === 'dare' && dare === undefined ? nextDare() : setMode(m))}
       />
-      <div className="text-[17px] leading-snug text-kc-cream">{idx === null ? '…' : list[idx]}</div>
-      <AgainButton onClick={() => next()}>Neuer Vorschlag</AgainButton>
+      <div className="text-[17px] leading-snug text-kc-cream">{idx === undefined ? '…' : list[idx]}</div>
+      <AgainButton onClick={() => (mode === 'truth' ? nextTruth() : nextDare())}>Neuer Vorschlag</AgainButton>
     </div>
   );
 }

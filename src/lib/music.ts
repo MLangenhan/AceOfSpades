@@ -85,5 +85,5 @@ export function setMusicWanted(w: boolean) {
 
 /** Menü-Seiten mit Musik; an Tischen, in Übungsrunden und im Labor bleibt es still */
 export function isMusicRoute(path: string) {
-  return !/^\/(t|bj|pk|qp)\/|^\/(blackjack|poker)\/lokal|^\/uebung|^\/lab|^\/kingscup\/spiel/.test(path);
+  return !/^\/(t|bj|pk|qp|kc)\/|^\/(blackjack|poker)\/lokal|^\/uebung|^\/lab|^\/kingscup\/spiel/.test(path);
 }
