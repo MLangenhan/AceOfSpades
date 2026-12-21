@@ -43,6 +43,21 @@ Frontend: React, Vite, Tailwind und Motion. Schriften: Big Shoulders Display fü
 - **Sounds** für Karten, Stiche, Ansagen, „Du bist dran“ und das Spielende – im Browser erzeugt (Web Audio), ohne Audiodateien. An/aus und Lautstärke in den Einstellungen.
 - **Kein Schummeln möglich**: Gemischt und gespielt wird ausschließlich in der Edge Function. Jeder Browser bekommt nur die eigene Hand (Row Level Security).
 
+## King's Cup
+
+Trinkspiel für einen Tisch voller Leute, unter `#/kingscup`. **Ein Handy liegt in der Mitte** und ist der Tisch.
+Läuft komplett im Browser: ohne Anmeldung, ohne Server, nach dem ersten Laden auch ohne Netz. Ab 18, Wasser zählt auch.
+
+- **Ablauf:** In der Lobby werden 2–16 Personen im Uhrzeigersinn eingetragen (per Griff umsortierbar). „Ring auslegen“ mischt und legt alle Karten verdeckt um das Glas. Wer dran ist, tippt eine Karte im Ring an oder drückt „Karte ziehen“, macht, was sie sagt, und gibt mit „Erledigt“ weiter. Beim **vierten Ass** ist Schluss.
+- **Karten:** Ass = Regel aufstellen (gilt bis Spielende oder bis zum nächsten Ass, in der Lobby wählbar) · 2 = zwei Leute trinken mit · 3 = zwei Schlucke · 4 = Finger an die Nase · 5 = Trivia reihum · 6 = Ich hab noch nie … · 7 = Sing weiter · 8 = Trinkbuddy (auch als Kette) · 9 = Reimkette · 10 = Kategorie · Bube = Jungs trinken · Dame = Mädels trinken · König = Schluck ins Glas, wer den vierten zieht, ext es.
+- **Bube/Dame:** Wer in der Lobby „trinkt bei Bube“ oder „trinkt bei Dame“ markiert ist, wird auf der Karte namentlich genannt.
+- **Extras und eigene Karten:** 12 Extra-Karten (Wasserfall, Duell mit Würfeln, Truth or Dare …) und eigene Karten im Deck-Baukasten. Dort lassen sich auch Standardwerte abschalten, außer Ass und König.
+- **Werkzeuge in den Karten:** Personenwahl, Trivia mit Antwort und Strichliste, Vorschläge ohne Wiederholung, Würfel.
+- **Sonst:** Letzte Karte zurücklegen, „Umdrehen“ für die andere Tischseite, Spieler während des Spiels ändern, Spielstand übersteht Neuladen. Am Ende gibt es Titel des Abends.
+- **Als App:** Auf dem Handy über Teilen → **Zum Home-Bildschirm**. Dann startet King's Cup im Vollbild, der Bildschirm bleibt während des Spiels an.
+
+Regeln und Texte liegen zentral in `src/kingscup/rules.ts`, die Spiel-Logik in `src/kingscup/engine.ts` (Tests in `tests/kingscup*.test.ts`).
+
 ## Einrichtung (einmalig)
 
 ### 1. GitHub Pages aktivieren

@@ -24,3 +24,8 @@ Offene Fragen, bevor es losgeht:
 - Welche globalen Erfolge? Ideen: jedes Spiel einmal gespielt, Nachteule in jedem Spiel,
   100 Abende insgesamt, an einem Abend zwei verschiedene Spiele.
 - Profilkarte und Abzeichen als gemeinsame Komponente, die jedes Spiel einbindet.
+
+## King's Cup: mehrere Handys
+
+- King's Cup: mehrere Handys per Raumcode verbinden (Supabase Realtime). Ein Handy bleibt der Tisch,
+  die anderen zeigen die gezogene Karte und Werkzeuge wie Trivia oder Personenwahl.

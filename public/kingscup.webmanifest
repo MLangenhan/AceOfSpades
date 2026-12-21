@@ -1,0 +1,14 @@
+{
+  "name": "King's Cup",
+  "short_name": "King's Cup",
+  "start_url": "./#/kingscup",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a0f24",
+  "theme_color": "#0a0f24",
+  "icons": [
+    { "src": "kingscup/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "kingscup/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
