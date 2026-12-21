@@ -12,3 +12,4 @@ Bildkarten (Bube, Dame, König, *.jpg):
   https://commons.wikimedia.org/wiki/Category:Berlin_Pattern
   Urheber und Lizenz: siehe die jeweilige Dateiseite auf Commons.
   Originale und Schneide-Skript: assets/berliner-bild/
+back-kc.svg: eigene Gestaltung für King's Cup

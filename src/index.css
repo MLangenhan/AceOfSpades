@@ -18,6 +18,23 @@
   --color-re: #6aa8f0;
   --color-kontra: #ee8a6b;
 
+  /* King's Cup: Nachtblau und Gold */
+  --color-kc-950: #070a19;
+  --color-kc-900: #0a0f24;
+  --color-kc-850: #0e1733;
+  --color-kc-800: #141c3d;
+  --color-kc-700: #19234c;
+  --color-kc-600: #1d2650;
+  --color-kc-gold: #e2c275;
+  --color-kc-gold-dark: #c9a24a;
+  --color-kc-gold-light: #f3e2b3;
+  --color-kc-cream: #f4ecd8;
+  --color-kc-muted: #aab2cc;
+  --color-kc-body: #c9cee0;
+  --color-kc-dim: #8a93b0;
+  --color-kc-drink: #ee8a6b;
+  --color-kc-liquid: #d9a843;
+
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 10px -4px rgb(0 0 0 / 0.4);
   --shadow-panel: 0 1px 2px rgb(0 0 0 / 0.25), 0 8px 24px -12px rgb(0 0 0 / 0.5);
 }
@@ -292,4 +309,41 @@ html.gamepad :focus {
   .shine-border::before {
     animation: none;
   }
+}
+
+/* King's Cup */
+.kc-bg-game {
+  background: radial-gradient(120% 70% at 50% 52%, #141c3d 0%, #0a0f24 62%, #070a19 100%);
+}
+.kc-bg-lobby {
+  background: radial-gradient(120% 60% at 50% 0%, #18214a 0%, #0a0f24 60%, #070a19 100%);
+}
+.kc-bg-card {
+  background: radial-gradient(90% 45% at 50% 30%, #2a2a4a 0%, #121836 55%, #080b1c 100%);
+}
+.kc-screen {
+  padding-top: calc(max(env(safe-area-inset-top), 16px) + 4px);
+  padding-bottom: max(env(safe-area-inset-bottom), 12px);
+  padding-left: max(env(safe-area-inset-left), 16px);
+  padding-right: max(env(safe-area-inset-right), 16px);
+}
+.kc-screen button,
+.kc-touch {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+@utility kc-label {
+  @apply font-mono text-[11px] font-medium tracking-[0.14em] uppercase;
+}
+@utility kc-btn-primary {
+  @apply inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-kc-gold px-4 font-display text-[22px] font-extrabold tracking-[0.05em] text-kc-900 uppercase transition-colors hover:bg-kc-gold-light active:bg-kc-gold-light disabled:cursor-not-allowed disabled:opacity-40;
+}
+@utility kc-btn-secondary {
+  @apply inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl border border-kc-gold/40 px-4 text-[15px] font-semibold text-kc-cream transition-colors hover:bg-white/[0.05];
+}
+@utility kc-icon-btn {
+  @apply grid size-11 shrink-0 place-items-center rounded-xl border border-kc-gold/[0.22] text-kc-gold transition-colors hover:bg-white/[0.05];
+}
+@utility kc-panel {
+  @apply rounded-2xl border border-kc-gold/[0.16] bg-white/[0.035];
 }

@@ -5,6 +5,7 @@ import { App } from './App';
 import '@fontsource-variable/geist';
 import '@fontsource/big-shoulders-display/700';
 import '@fontsource/big-shoulders-display/800';
+import '@fontsource/big-shoulders-display/900';
 import '@fontsource/ibm-plex-mono/400';
 import '@fontsource/ibm-plex-mono/500';
 import './index.css';
